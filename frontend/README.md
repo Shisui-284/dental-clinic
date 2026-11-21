@@ -21,8 +21,14 @@ Bản triển khai frontend cho card **7.2**, dựa trên:
 | L2 | Tạo lịch hộ / vãng lai / cấp cứu / tái khám | ✅ |
 | L3 | Điều phối trong ngày, Đã đến / Không đến / Hoàn tác | ✅ |
 | N1 | Đăng nhập nhân sự (rút gọn, cần cho L1–L3) | ✅ |
-
-Ngoài phạm vi 7.2: L4–L6, B1–B2, Q1–Q5 (hiển thị mờ trong sidebar, thuộc card 8.2–9.x).
+| B1 | Lịch khám cá nhân, ca làm việc, gửi đơn xin nghỉ | ✅ |
+| B2 | Bác sĩ phản hồi việc Cần hỗ trợ chuyên môn | ✅ |
+| Q1 | Duyệt đơn nghỉ & xung đột lịch | ✅ |
+| Q2 | Quản lý Blacklist, mở khoá đặc cách | ✅ |
+| Q5 | Báo cáo CSKH theo kỳ + audit nội dung đã ẩn | ✅ |
+| L4 | Hồ sơ khách hàng (Customer 360 CSKH) + opt-out | ✅ |
+| L5 | Công việc CSKH, lịch sắp đến 48h, nhật ký gửi tin, phân trang | ✅ |
+| L6 | Phản hồi & khiếu nại, cảnh báo đỏ, phân trang | ✅ |
 
 ## Chạy
 
@@ -38,7 +44,7 @@ Mở `http://localhost:5173/`.
 
 - Cổng khách: `#/k1`
 - Cổng nhân sự: `#/l1` → tự chuyển sang đăng nhập
-- Tài khoản demo (mock): `letan01` / `demo1234`, `quanly01` / `demo1234`
+- Tài khoản demo (mock): `letan01` / `demo1234`, `bacsi01` / `demo1234`, `quanly01` / `demo1234`
 
 ## Hai nguồn dữ liệu
 

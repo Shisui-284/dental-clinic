@@ -17,6 +17,10 @@ export const api = {
     (username, password) => post("/api/v1/auth/staff/login", { username, password }),
     live.staffLogin,
   ),
+  staffLogout: route(
+    () => post("/api/v1/auth/staff/logout", {}),
+    live.staffLogout,
+  ),
   checkPhone: route(
     (phone) => post("/api/v1/auth/customer/check-phone", { phone }),
     live.checkPhone,
@@ -34,12 +38,14 @@ export const api = {
   services: route(() => get("/api/v1/public/services"), live.services),
   doctors: route(() => get("/api/v1/public/doctors"), live.doctors),
   slots: route(
-    ({ date, serviceIds, doctorId }) =>
-      get("/api/v1/public/appointments/available-slots", {
-        date,
-        serviceIds: (serviceIds || []).join(","),
-        ...(doctorId ? { doctorId } : {}),
-      }),
+    ({ date, serviceIds, doctorId }) => {
+      const q = new URLSearchParams([
+        ["date", date],
+        ...((serviceIds || []).map((id) => ["serviceIds", id])),
+        ...(doctorId ? [["doctorId", doctorId]] : []),
+      ]);
+      return get("/api/v1/public/appointments/available-slots", q);
+    },
     live.slots,
   ),
 
@@ -101,5 +107,149 @@ export const api = {
   schedules: route(
     (date) => get("/api/v1/staff/schedules", { date }),
     live.schedules,
+  ),
+  staffChairs: route(
+    () => get("/api/v1/staff/chairs"),
+    live.staffChairs,
+  ),
+  doctorSchedules: route(
+    (params) => get("/api/v1/staff/schedules", params),
+    live.doctorSchedules,
+  ),
+  createSchedule: route(
+    (payload) => post("/api/v1/staff/schedules", payload),
+    live.createSchedule,
+  ),
+  doctorRequestLeave: route(
+    (payload) => post("/api/v1/doctor/leaves", payload),
+    live.doctorRequestLeave,
+  ),
+  staffLeaves: route(
+    (params) => get("/api/v1/staff/leaves", params),
+    live.staffLeaves,
+  ),
+  approveLeave: route(
+    (id, decision) => patch(`/api/v1/manager/leaves/${id}/approval`, { decision }),
+    live.approveLeave,
+  ),
+  leaveConflicts: route(
+    (params) => get("/api/v1/staff/appointments/leave-conflicts", params),
+    live.leaveConflicts,
+  ),
+  managerBlacklist: route(
+    () => get("/api/v1/manager/blacklist"),
+    live.managerBlacklist,
+  ),
+  unlockBlacklist: route(
+    (customerId, reason) => post(`/api/v1/manager/blacklist/${customerId}/unlock`, { reason }),
+    live.unlockBlacklist,
+  ),
+
+  /* ---------- CSKH 8.1 — công việc chăm sóc, lịch sắp đến (L5) ---------- */
+  staffCareTasks: route(
+    (params) => get("/api/v1/staff/care/tasks", params),
+    live.staffCareTasks,
+  ),
+  staffCareTask: route(
+    (taskId) => get(`/api/v1/staff/care/tasks/${taskId}`),
+    live.staffCareTask,
+  ),
+  startTask: route(
+    (taskId) => patch(`/api/v1/staff/care/tasks/${taskId}/start`, {}),
+    live.startTask,
+  ),
+  requestMedical: route(
+    (taskId, note) => patch(`/api/v1/staff/care/tasks/${taskId}/request-medical-support`, { note }),
+    live.requestMedical,
+  ),
+  closeTask: route(
+    (taskId, resultNote) => patch(`/api/v1/staff/care/tasks/${taskId}/close`, { resultNote }),
+    live.closeTask,
+  ),
+  sendRecall: route(
+    (taskId) => post(`/api/v1/staff/care/tasks/${taskId}/send-recall`, {}),
+    live.sendRecall,
+  ),
+  careUpcoming: route(
+    (hours = 48) => get("/api/v1/staff/care/upcoming-appointments", { hours }),
+    live.careUpcoming,
+  ),
+  confirmCall: route(
+    (appointmentId, resultNote) => post(`/api/v1/staff/care/upcoming-appointments/${appointmentId}/confirm-call`, { resultNote }),
+    live.confirmCall,
+  ),
+
+  /* ---------- CSKH 8.1 — dashboard, phản hồi, khiếu nại (L6) ---------- */
+  careDashboard: route(
+    () => get("/api/v1/staff/care/dashboard"),
+    live.careDashboard,
+  ),
+  careFeedback: route(
+    (params) => get("/api/v1/staff/care/feedback", params),
+    live.careFeedback,
+  ),
+  careComplaints: route(
+    (params) => get("/api/v1/staff/care/complaints", params),
+    live.careComplaints,
+  ),
+  careComplaint: route(
+    (complaintId) => get(`/api/v1/staff/care/complaints/${complaintId}`),
+    live.careComplaint,
+  ),
+  createComplaint: route(
+    (payload) => post("/api/v1/staff/care/complaints", payload),
+    live.createComplaint,
+  ),
+  complaintStatus: route(
+    (complaintId, payload) => patch(`/api/v1/staff/care/complaints/${complaintId}/status`, payload),
+    live.complaintStatus,
+  ),
+
+  /* ---------- CSKH 8.1 — khách hàng, opt-out, nhật ký tin ---------- */
+  careCustomers: route(
+    (q) => get("/api/v1/staff/care/customers", q ? { q } : {}),
+    live.careCustomers,
+  ),
+  careCustomer: route(
+    (customerId) => get(`/api/v1/staff/care/customers/${customerId}`),
+    live.careCustomer,
+  ),
+  careOptOut: route(
+    (customerId, payload) => put(`/api/v1/staff/care/customers/${customerId}/opt-out`, payload),
+    live.careOptOut,
+  ),
+  careNotificationLogs: route(
+    (params) => get("/api/v1/staff/care/notification-logs", params),
+    live.careNotificationLogs,
+  ),
+
+  /* ---------- CSKH 8.1 — bác sĩ hỗ trợ chuyên môn & quản lý ---------- */
+  doctorCareTasks: route(
+    () => get("/api/v1/doctor/care/medical-support-tasks"),
+    live.doctorCareTasks,
+  ),
+  medicalResponse: route(
+    (taskId, note) => patch(`/api/v1/doctor/care/tasks/${taskId}/medical-response`, { note }),
+    live.medicalResponse,
+  ),
+  managerCareSummary: route(
+    (params) => get("/api/v1/manager/care/reports/summary", params),
+    live.managerCareSummary,
+  ),
+  hideFeedback: route(
+    (feedbackId, reason) => patch(`/api/v1/manager/care/feedback/${feedbackId}/hide`, { reason }),
+    live.hideFeedback,
+  ),
+  unhideFeedback: route(
+    (feedbackId, reason) => patch(`/api/v1/manager/care/feedback/${feedbackId}/unhide`, { reason }),
+    live.unhideFeedback,
+  ),
+  hideComplaint: route(
+    (complaintId, reason) => patch(`/api/v1/manager/care/complaints/${complaintId}/hide`, { reason }),
+    live.hideComplaint,
+  ),
+  unhideComplaint: route(
+    (complaintId, reason) => patch(`/api/v1/manager/care/complaints/${complaintId}/unhide`, { reason }),
+    live.unhideComplaint,
   ),
 };
