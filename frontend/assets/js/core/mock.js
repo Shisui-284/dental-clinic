@@ -82,7 +82,131 @@ function seed() {
   add({ patientName: "Phạm Ngọc Diệp", phone: "0912345678", serviceIds: ["S01"], doctorId: "D01", start: isoAt(-7, 9, 0), duration: 30, status: "COMPLETED", source: "CUSTOMER" });
   add({ patientName: "Phạm Ngọc Diệp", phone: "0912345678", serviceIds: ["S08"], doctorId: "D02", start: isoAt(-20, 14, 0), duration: 75, status: "CANCELLED", source: "CUSTOMER", cancelReason: "Khách bận đột xuất" });
 
-  return { seq, appointments: appts, blacklist: ["0999888777"], otp: {}, version: 1 };
+  return { seq, appointments: appts, blacklist: ["0999888777"], otp: {}, version: 1, care: seedCare() };
+}
+
+function seedCare() {
+  return {
+    seq: 900,
+    customers: [
+      { customerId: "1", phone: "0900000001", blacklisted: false, patientNames: "Nguyễn Gia Bảo", optedOut: false },
+      { customerId: "2", phone: "0900000002", blacklisted: false, patientNames: "Trần Thị Hạnh", optedOut: false },
+      { customerId: "6", phone: "0900000006", blacklisted: true, patientNames: "", optedOut: true },
+    ],
+    tasks: [
+      {
+        taskId: "801", taskType: "POST_VISIT_CHECK", source: "SYSTEM", status: "WAITING",
+        overdue: false, overdueMinutes: 0,
+        scheduledAt: isoAt(-1, 16), visibleFrom: isoAt(-1, 16), slaDeadline: isoAt(1, 16),
+        createdAt: isoAt(-1, 16), completedAt: null,
+        resultNote: null, medicalRequestNote: null, medicalResponseNote: null,
+        scenarioCategory: "MINOR_SURGERY", appointmentId: "1001", appointmentTime: isoAt(-1, 15),
+        doctorId: "3", doctorName: "BS. Nguyễn Quốc Bảo",
+        patientId: "101", patientName: "Nguyễn Gia Bảo", customerId: "1", phone: "0900000001",
+        optedOut: false, assigneeId: null, assigneeName: null,
+      },
+      {
+        taskId: "802", taskType: "RECALL", source: "SYSTEM", status: "WAITING",
+        overdue: true, overdueMinutes: 240,
+        scheduledAt: isoAt(-2, 9), visibleFrom: isoAt(-2, 9), slaDeadline: isoAt(0, 9),
+        createdAt: isoAt(-9, 9), completedAt: null,
+        resultNote: null, medicalRequestNote: null, medicalResponseNote: null,
+        scenarioCategory: "GENERAL", appointmentId: "1002", appointmentTime: isoAt(-9, 9),
+        doctorId: "1", doctorName: "BS. Trần Minh",
+        patientId: "102", patientName: "Trần Thị Hạnh", customerId: "2", phone: "0900000002",
+        optedOut: false, assigneeId: null, assigneeName: null,
+      },
+      {
+        taskId: "803", taskType: "POST_VISIT_CHECK", source: "SYSTEM", status: "IN_PROGRESS",
+        overdue: false, overdueMinutes: 0,
+        scheduledAt: isoAt(0, 10), visibleFrom: isoAt(0, 10), slaDeadline: isoAt(2, 10),
+        createdAt: isoAt(0, 10), completedAt: null,
+        resultNote: null, medicalRequestNote: null, medicalResponseNote: null,
+        scenarioCategory: "PROSTHETIC", appointmentId: "1003", appointmentTime: isoAt(0, 9),
+        doctorId: "2", doctorName: "BS. Lê Thu Hà",
+        patientId: "103", patientName: "Lý Gia Hân", customerId: "2", phone: "0900000002",
+        optedOut: false, assigneeId: "U01", assigneeName: "Nguyễn Thu Hằng",
+      },
+      {
+        taskId: "804", taskType: "POST_VISIT_CHECK", source: "SYSTEM", status: "NEEDS_MEDICAL",
+        overdue: false, overdueMinutes: 0,
+        scheduledAt: isoAt(-1, 11), visibleFrom: isoAt(-1, 11), slaDeadline: isoAt(1, 11),
+        createdAt: isoAt(-1, 11), completedAt: null,
+        resultNote: null, medicalRequestNote: "Khách báo đau kéo dài sau nhổ răng.", medicalResponseNote: null,
+        scenarioCategory: "MINOR_SURGERY", appointmentId: "1004", appointmentTime: isoAt(-1, 10),
+        doctorId: "3", doctorName: "BS. Nguyễn Quốc Bảo",
+        patientId: "104", patientName: "Đỗ Thị Mai", customerId: "1", phone: "0900000001",
+        optedOut: false, assigneeId: "U01", assigneeName: "Nguyễn Thu Hằng",
+      },
+      {
+        taskId: "805", taskType: "RECALL", source: "SYSTEM", status: "CLOSED",
+        overdue: false, overdueMinutes: 0,
+        scheduledAt: isoAt(-5, 9), visibleFrom: isoAt(-5, 9), slaDeadline: isoAt(-3, 9),
+        createdAt: isoAt(-12, 9), completedAt: isoAt(-4, 15),
+        resultNote: "Khách đã đặt lịch tái khám.", medicalRequestNote: null, medicalResponseNote: null,
+        scenarioCategory: "GENERAL", appointmentId: "1005", appointmentTime: isoAt(-12, 9),
+        doctorId: "1", doctorName: "BS. Trần Minh",
+        patientId: "101", patientName: "Nguyễn Gia Bảo", customerId: "1", phone: "0900000001",
+        optedOut: false, assigneeId: "U01", assigneeName: "Nguyễn Thu Hằng",
+      },
+    ],
+    feedback: [
+      {
+        feedbackId: "501", appointmentId: "1001", patientId: "101", patientName: "Nguyễn Gia Bảo",
+        customerId: "1", doctorId: "3", doctorName: "BS. Nguyễn Quốc Bảo", ratingScore: 2,
+        comment: "Chờ lâu hơn giờ hẹn, nhân viên chưa nhiệt tình.", alert: true, hidden: false,
+        createdAt: isoAt(-1, 18), complaintId: "701", complaintStatus: "OPEN",
+      },
+      {
+        feedbackId: "502", appointmentId: "1003", patientId: "103", patientName: "Lý Gia Hân",
+        customerId: "2", doctorId: "2", doctorName: "BS. Lê Thu Hà", ratingScore: 5,
+        comment: "Bác sĩ nhẹ nhàng, giải thích rõ ràng.", alert: false, hidden: false,
+        createdAt: isoAt(0, 12), complaintId: null, complaintStatus: null,
+      },
+      {
+        feedbackId: "503", appointmentId: "1004", patientId: "104", patientName: "Đỗ Thị Mai",
+        customerId: "1", doctorId: "3", doctorName: "BS. Nguyễn Quốc Bảo", ratingScore: 3,
+        comment: "Đau nhiều sau nhổ răng, cần bác sĩ tư vấn thêm.", alert: true, hidden: true,
+        createdAt: isoAt(-1, 19), complaintId: null, complaintStatus: null,
+      },
+    ],
+    complaints: [
+      {
+        complaintId: "701", patientId: "101", patientName: "Nguyễn Gia Bảo", phone: "0900000001",
+        feedbackId: "501", ratingScore: 2, content: "Chờ lâu hơn giờ hẹn, nhân viên chưa nhiệt tình.",
+        severity: "MEDIUM", handlerId: "U01", handlerName: "Nguyễn Thu Hằng",
+        actionTaken: null, result: null, status: "OPEN",
+        slaDeadline: isoAt(1, 18), overdue: false, hidden: false,
+        createdAt: isoAt(-1, 18), closedAt: null,
+      },
+      {
+        complaintId: "702", patientId: "104", patientName: "Đỗ Thị Mai", phone: "0900000001",
+        feedbackId: null, ratingScore: null, content: "Phản ánh đau kéo dài sau điều trị.",
+        severity: "HIGH", handlerId: "U01", handlerName: "Nguyễn Thu Hằng",
+        actionTaken: "Đã chuyển bác sĩ hỗ trợ chuyên môn.", result: "Khách hài lòng sau tư vấn.",
+        status: "CLOSED", slaDeadline: isoAt(-2, 9), overdue: false, hidden: false,
+        createdAt: isoAt(-4, 9), closedAt: isoAt(-3, 15),
+      },
+    ],
+    logs: [
+      { notifId: "601", customerId: "1", appointmentId: "1001", careTaskId: "801", notifType: "APPOINTMENT_REMINDER", channel: "ZALO_ZNS", recipientPhone: "0900000001", content: "Nhắc lịch hẹn 24h", status: "SUCCESS", errorCode: null, providerMsgId: "ZNS-601", createdAt: isoAt(-2, 15), sentAt: isoAt(-2, 15) },
+      { notifId: "602", customerId: "1", appointmentId: "1001", careTaskId: "801", notifType: "POST_VISIT_CHECK", channel: "SMS", recipientPhone: "0900000001", content: "Hỏi thăm sau khám", status: "FAILED", errorCode: "SMS_500", providerMsgId: null, createdAt: isoAt(-1, 16), sentAt: null },
+      { notifId: "603", customerId: "2", appointmentId: "1003", careTaskId: "803", notifType: "APPOINTMENT_CONFIRMED", channel: "ZALO_ZNS", recipientPhone: "0900000002", content: "Lịch hẹn đã xác nhận", status: "SUCCESS", errorCode: null, providerMsgId: "ZNS-603", createdAt: isoAt(0, 8), sentAt: isoAt(0, 8) },
+      { notifId: "604", customerId: "6", appointmentId: null, careTaskId: null, notifType: "RECALL", channel: "SMS", recipientPhone: "0900000006", content: "Mời tái khám", status: "SKIPPED", errorCode: null, providerMsgId: null, createdAt: isoAt(-3, 10), sentAt: null },
+    ],
+    upcoming: [
+      { appointmentId: "1006", dateTime: isoAt(1, 9, 0), status: "CONFIRMED", note: "Tái khám", patientId: "101", patientName: "Nguyễn Gia Bảo", patientAge: 32, customerId: "1", phone: "0900000001", doctorName: "BS. Trần Minh", services: "Khám tổng quát", hasMinorSurgery: false, confirmedByCall: false, optedOut: false },
+      { appointmentId: "1007", dateTime: isoAt(1, 14, 0), status: "CONFIRMED", note: "Nhổ răng khôn", patientId: "103", patientName: "Lý Gia Hân", patientAge: 27, customerId: "2", phone: "0900000002", doctorName: "BS. Nguyễn Quốc Bảo", services: "Nhổ răng khôn", hasMinorSurgery: true, confirmedByCall: false, optedOut: false },
+    ],
+  };
+}
+
+function ensureCare() {
+  if (!db.care || !Array.isArray(db.care.tasks)) {
+    db.care = seedCare();
+    save(db);
+  }
+  return db.care;
 }
 
 function load() {
@@ -108,6 +232,7 @@ export function resetMockData() {
 }
 
 const db = load();
+ensureCare();
 
 function svc(id) { return SERVICES.find((s) => s.id === id); }
 function byid(id) { return db.appointments.find((a) => a.id === id); }
@@ -246,7 +371,7 @@ const routes = [
 
   ["GET", /^\/api\/v1\/public\/appointments\/available-slots$/, (m, body, q) => {
     const date = q.get("date") || dateKey(new Date(Date.now() + DAY));
-    const ids = (q.get("serviceIds") || "").split(",").filter(Boolean);
+    const ids = q.getAll("serviceIds").filter(Boolean);
     const base = ids.reduce((t, id) => t + ((svc(id) || {}).duration || 0), 0);
     const duration = (base || 30) + 10;
     return { date, duration, slots: slotsFor(date, duration, q.get("doctorId") || null) };
@@ -448,6 +573,298 @@ const routes = [
     a.reversedReason = body.reversedReason;
     save(db);
     return publicAppt(a);
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/tasks$/, (m, body, q) => {
+    const c = ensureCare();
+    const status = q.get("status");
+    const type = q.get("type");
+    const overdue = q.get("overdue");
+    const includeNotYetDue = q.get("includeNotYetDue") === "true";
+    const page = Number(q.get("page")) || 0;
+    const size = Number(q.get("size")) || 20;
+    const now = Date.now();
+    const isOverdue = (t) => t.status !== "CLOSED" && !!t.slaDeadline && new Date(t.slaDeadline).getTime() < now;
+    const all = c.tasks
+      .filter((t) => (status ? t.status === status : true))
+      .filter((t) => (type ? t.taskType === type : true))
+      .filter((t) => (overdue !== null && overdue !== "" ? isOverdue(t) === (overdue === "true") : true))
+      .filter((t) => (includeNotYetDue ? true : !t.visibleFrom || new Date(t.visibleFrom).getTime() <= now))
+      .sort((a, b) => new Date(a.slaDeadline || 0) - new Date(b.slaDeadline || 0))
+      .map((t) => ({ ...t, overdue: isOverdue(t) }));
+    return { items: all.slice(page * size, page * size + size), total: all.length, page, size };
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/tasks\/([^/]+)$/, (m) => {
+    const t = ensureCare().tasks.find((x) => x.taskId === m[1]);
+    if (!t) throw new ApiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc CSKH.");
+    return t;
+  }],
+
+  ["PATCH", /^\/api\/v1\/staff\/care\/tasks\/([^/]+)\/start$/, (m) => {
+    const t = ensureCare().tasks.find((x) => x.taskId === m[1]);
+    if (!t) throw new ApiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc CSKH.");
+    if (t.status !== "WAITING") throw new ApiError(409, "BAD_TRANSITION", "Chỉ nhận xử lý việc đang Chờ chăm sóc.");
+    t.status = "IN_PROGRESS";
+    t.assigneeId = "U01";
+    t.assigneeName = "Nguyễn Thu Hằng";
+    save(db);
+    return t;
+  }],
+
+  ["PATCH", /^\/api\/v1\/staff\/care\/tasks\/([^/]+)\/request-medical-support$/, (m, body) => {
+    const t = ensureCare().tasks.find((x) => x.taskId === m[1]);
+    if (!t) throw new ApiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc CSKH.");
+    if (!body.note) throw new ApiError(422, "NOTE_REQUIRED", "Bắt buộc nhập nội dung cần bác sĩ hỗ trợ.");
+    if (t.status === "CLOSED") throw new ApiError(409, "BAD_TRANSITION", "Việc đã đóng.");
+    t.status = "NEEDS_MEDICAL";
+    t.medicalRequestNote = body.note;
+    t.assigneeId = t.assigneeId || "U01";
+    t.assigneeName = t.assigneeName || "Nguyễn Thu Hằng";
+    save(db);
+    return t;
+  }],
+
+  ["PATCH", /^\/api\/v1\/staff\/care\/tasks\/([^/]+)\/close$/, (m, body) => {
+    const t = ensureCare().tasks.find((x) => x.taskId === m[1]);
+    if (!t) throw new ApiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc CSKH.");
+    if (t.status !== "IN_PROGRESS") throw new ApiError(409, "BAD_TRANSITION", "Chỉ đóng được việc đang xử lý.");
+    if (!body.resultNote) throw new ApiError(422, "RESULT_NOTE_REQUIRED", "Bắt buộc nhập kết quả xử lý.");
+    t.status = "CLOSED";
+    t.resultNote = body.resultNote;
+    t.completedAt = new Date().toISOString();
+    t.overdue = false;
+    save(db);
+    return t;
+  }],
+
+  ["POST", /^\/api\/v1\/staff\/care\/tasks\/([^/]+)\/send-recall$/, (m) => {
+    const t = ensureCare().tasks.find((x) => x.taskId === m[1]);
+    if (!t) throw new ApiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc CSKH.");
+    if (t.taskType !== "RECALL") throw new ApiError(409, "NOT_RECALL", "Chỉ gửi tin mời tái khám cho việc Nhắc tái khám.");
+    if (t.optedOut) throw new ApiError(409, "OPTED_OUT", "Khách đã từ chối nhận tin CSKH.");
+    const c = ensureCare();
+    c.logs.unshift({
+      notifId: String(600 + (c.logs.length + 1)), customerId: t.customerId, appointmentId: t.appointmentId,
+      careTaskId: t.taskId, notifType: "RECALL", channel: "ZALO_ZNS", recipientPhone: t.phone,
+      content: "Mời khách tái khám", status: "SUCCESS", errorCode: null,
+      providerMsgId: "ZNS-" + Date.now(), createdAt: new Date().toISOString(), sentAt: new Date().toISOString(),
+    });
+    save(db);
+    return t;
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/upcoming-appointments$/, (m, body, q) => {
+    const hours = Number(q.get("hours")) || 48;
+    const max = Date.now() + hours * 3600000;
+    return ensureCare().upcoming
+      .filter((a) => new Date(a.dateTime).getTime() <= max)
+      .sort((a, b) => new Date(a.dateTime) - new Date(b.dateTime));
+  }],
+
+  ["POST", /^\/api\/v1\/staff\/care\/upcoming-appointments\/([^/]+)\/confirm-call$/, (m, body) => {
+    const c = ensureCare();
+    const a = c.upcoming.find((x) => x.appointmentId === m[1]);
+    if (!a) throw new ApiError(404, "APPOINTMENT_NOT_FOUND", "Không tìm thấy lịch hẹn sắp đến.");
+    if (!body.resultNote) throw new ApiError(422, "RESULT_NOTE_REQUIRED", "Bắt buộc ghi kết quả cuộc gọi.");
+    a.confirmedByCall = true;
+    const t = {
+      taskId: String(++c.seq), taskType: "CONFIRM_CALL", source: "SYSTEM", status: "CLOSED",
+      overdue: false, overdueMinutes: 0, scheduledAt: a.dateTime, visibleFrom: a.dateTime,
+      slaDeadline: a.dateTime, createdAt: new Date().toISOString(), completedAt: new Date().toISOString(),
+      resultNote: body.resultNote, medicalRequestNote: null, medicalResponseNote: null,
+      scenarioCategory: null, appointmentId: a.appointmentId, appointmentTime: a.dateTime,
+      doctorId: null, doctorName: a.doctorName, patientId: a.patientId, patientName: a.patientName,
+      customerId: a.customerId, phone: a.phone, optedOut: a.optedOut,
+      assigneeId: "U01", assigneeName: "Nguyễn Thu Hằng",
+    };
+    c.tasks.unshift(t);
+    save(db);
+    return t;
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/dashboard$/, () => {
+    const c = ensureCare();
+    const now = Date.now();
+    const open = c.tasks.filter((t) => t.status !== "CLOSED");
+    const isOverdue = (x) => !!x.slaDeadline && new Date(x.slaDeadline).getTime() < now;
+    const openComplaints = c.complaints.filter((x) => x.status !== "CLOSED");
+    return {
+      waitingTasks: open.filter((t) => t.status === "WAITING").length,
+      inProgressTasks: open.filter((t) => t.status === "IN_PROGRESS").length,
+      needsMedicalTasks: open.filter((t) => t.status === "NEEDS_MEDICAL").length,
+      overdueTasks: open.filter(isOverdue).length,
+      openComplaints: openComplaints.length,
+      overdueComplaints: openComplaints.filter(isOverdue).length,
+      alertFeedbacks: c.feedback.filter((f) => f.alert && !f.hidden).length,
+      failedNotifications24h: c.logs.filter((l) => l.status === "FAILED" && now - new Date(l.createdAt).getTime() <= DAY).length,
+      redAlerts: c.feedback.filter((f) => f.alert && !f.hidden),
+      latestFeedback: c.feedback.slice(0, 5),
+    };
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/feedback$/, (m, body, q) => {
+    const alertOnly = q.get("alertOnly") === "true";
+    const includeHidden = q.get("includeHidden") === "true";
+    const page = Number(q.get("page")) || 0;
+    const size = Number(q.get("size")) || 20;
+    const all = ensureCare().feedback
+      .filter((f) => (alertOnly ? f.alert : true))
+      .filter((f) => (includeHidden ? true : !f.hidden))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return { items: all.slice(page * size, page * size + size), total: all.length, page, size };
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/complaints$/, (m, body, q) => {
+    const status = q.get("status");
+    const includeHidden = q.get("includeHidden") === "true";
+    const page = Number(q.get("page")) || 0;
+    const size = Number(q.get("size")) || 20;
+    const all = ensureCare().complaints
+      .filter((x) => (status ? x.status === status : true))
+      .filter((x) => (includeHidden ? true : !x.hidden))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return { items: all.slice(page * size, page * size + size), total: all.length, page, size };
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/complaints\/([^/]+)$/, (m) => {
+    const x = ensureCare().complaints.find((c) => c.complaintId === m[1]);
+    if (!x) throw new ApiError(404, "COMPLAINT_NOT_FOUND", "Không tìm thấy khiếu nại.");
+    return x;
+  }],
+
+  ["POST", /^\/api\/v1\/staff\/care\/complaints$/, (m, body) => {
+    if (!body.patientId) throw new ApiError(422, "PATIENT_REQUIRED", "Thiếu bệnh nhân.");
+    if (!body.content) throw new ApiError(422, "CONTENT_REQUIRED", "Bắt buộc nhập nội dung khiếu nại.");
+    const c = ensureCare();
+    const x = {
+      complaintId: String(++c.seq), patientId: String(body.patientId), patientName: "Bệnh nhân #" + body.patientId,
+      phone: null, feedbackId: body.feedbackId ? String(body.feedbackId) : null, ratingScore: null,
+      content: body.content, severity: body.severity || "MEDIUM",
+      handlerId: "U01", handlerName: "Nguyễn Thu Hằng",
+      actionTaken: null, result: null, status: "OPEN",
+      slaDeadline: new Date(Date.now() + 2 * DAY).toISOString(), overdue: false, hidden: false,
+      createdAt: new Date().toISOString(), closedAt: null,
+    };
+    c.complaints.unshift(x);
+    save(db);
+    return x;
+  }],
+
+  ["PATCH", /^\/api\/v1\/staff\/care\/complaints\/([^/]+)\/status$/, (m, body) => {
+    const x = ensureCare().complaints.find((c) => c.complaintId === m[1]);
+    if (!x) throw new ApiError(404, "COMPLAINT_NOT_FOUND", "Không tìm thấy khiếu nại.");
+    if (!body.status) throw new ApiError(422, "STATUS_REQUIRED", "Bắt buộc chọn trạng thái đích.");
+    if (body.status === "CLOSED" && (!body.actionTaken || !body.result)) {
+      throw new ApiError(422, "CLOSE_REQUIRED", "Đóng khiếu nại bắt buộc nhập biện pháp và kết quả.");
+    }
+    x.status = body.status;
+    if (body.actionTaken) x.actionTaken = body.actionTaken;
+    if (body.result) x.result = body.result;
+    if (body.status === "CLOSED") x.closedAt = new Date().toISOString();
+    save(db);
+    return x;
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/customers$/, (m, body, q) => {
+    const key = String(q.get("q") || "").trim().toLowerCase();
+    return ensureCare().customers
+      .filter((c) => !key || c.phone.includes(key) || String(c.patientNames || "").toLowerCase().includes(key))
+      .map(({ customerId, phone, blacklisted, patientNames }) => ({ customerId, phone, blacklisted, patientNames }));
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/customers\/([^/]+)$/, (m) => {
+    const c = ensureCare();
+    const cu = c.customers.find((x) => x.customerId === m[1]);
+    if (!cu) throw new ApiError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách hàng.");
+    const tasks = c.tasks.filter((t) => t.customerId === cu.customerId);
+    const feedback = c.feedback.filter((f) => f.customerId === cu.customerId);
+    return {
+      customerId: cu.customerId, phone: cu.phone, blacklisted: cu.blacklisted,
+      createdAt: isoAt(-365, 9), patients: [{ patientId: "10" + cu.customerId, fullName: cu.patientNames || "Chưa có hồ sơ", birthYear: 1995, gender: "FEMALE" }],
+      appointmentCounts: { TOTAL: tasks.length, COMPLETED: tasks.filter((t) => t.status === "CLOSED").length },
+      activeNoShowCount: cu.blacklisted ? 3 : 0,
+      activeOptOuts: cu.optedOut ? [{ optOutId: "1", channel: "ALL", excludedNotifTypes: ["RECALL", "POST_VISIT_CHECK"], reason: "Khách yêu cầu", createdAt: isoAt(-10, 9), createdBy: "U01" }] : [],
+      recentVisits: tasks.slice(0, 5).map((t) => ({ appointmentId: t.appointmentId, dateTime: t.appointmentTime, doctorName: t.doctorName, patientName: t.patientName, services: "Dịch vụ", status: "COMPLETED" })),
+      recentTasks: tasks.slice(0, 5),
+      recentNotifications: c.logs.filter((l) => l.customerId === cu.customerId).slice(0, 5),
+      recentFeedback: feedback.slice(0, 5),
+    };
+  }],
+
+  ["PUT", /^\/api\/v1\/staff\/care\/customers\/([^/]+)\/opt-out$/, (m, body) => {
+    const cu = ensureCare().customers.find((x) => x.customerId === m[1]);
+    if (!cu) throw new ApiError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách hàng.");
+    cu.optedOut = !!body.optedOut;
+    ensureCare().tasks.forEach((t) => { if (t.customerId === cu.customerId) t.optedOut = cu.optedOut; });
+    save(db);
+    return null;
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/care\/notification-logs$/, (m, body, q) => {
+    const customerId = q.get("customerId");
+    const status = q.get("status");
+    const type = q.get("type");
+    const page = Number(q.get("page")) || 0;
+    const size = Number(q.get("size")) || 20;
+    const all = ensureCare().logs
+      .filter((l) => (customerId ? l.customerId === customerId : true))
+      .filter((l) => (status ? l.status === status : true))
+      .filter((l) => (type ? l.notifType === type : true))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return { items: all.slice(page * size, page * size + size), total: all.length, page, size };
+  }],
+
+  ["GET", /^\/api\/v1\/doctor\/care\/medical-support-tasks$/, () => ensureCare().tasks.filter((t) => t.status === "NEEDS_MEDICAL")],
+
+  ["PATCH", /^\/api\/v1\/doctor\/care\/tasks\/([^/]+)\/medical-response$/, (m, body) => {
+    const t = ensureCare().tasks.find((x) => x.taskId === m[1]);
+    if (!t) throw new ApiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc CSKH.");
+    if (t.status !== "NEEDS_MEDICAL") throw new ApiError(409, "BAD_TRANSITION", "Việc không ở trạng thái Cần hỗ trợ chuyên môn.");
+    if (!body.note) throw new ApiError(422, "NOTE_REQUIRED", "Bắt buộc nhập phản hồi chuyên môn.");
+    t.status = "IN_PROGRESS";
+    t.medicalResponseNote = body.note;
+    save(db);
+    return t;
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/care\/reports\/summary$/, () => {
+    const c = ensureCare();
+    const now = Date.now();
+    const countBy = (arr, key) => arr.reduce((acc, x) => { acc[x[key]] = (acc[x[key]] || 0) + 1; return acc; }, {});
+    const notif = countBy(c.logs, "channel");
+    const sent = c.logs.filter((l) => l.status === "SUCCESS").length;
+    return {
+      from: null, to: null,
+      tasksByStatus: countBy(c.tasks, "status"),
+      tasksByType: countBy(c.tasks, "taskType"),
+      overdueOpenTasks: c.tasks.filter((t) => t.status !== "CLOSED" && t.slaDeadline && new Date(t.slaDeadline).getTime() < now).length,
+      notificationsByChannelAndStatus: notif,
+      notificationSuccessRate: c.logs.length ? sent / c.logs.length : null,
+      feedbackCount: c.feedback.length,
+      averageRating: c.feedback.length ? c.feedback.reduce((s, f) => s + (Number(f.ratingScore) || 0), 0) / c.feedback.length : null,
+      alertFeedbackCount: c.feedback.filter((f) => f.alert).length,
+      complaintsByStatus: countBy(c.complaints, "status"),
+      overdueTasks: c.tasks.filter((t) => t.status !== "CLOSED" && t.slaDeadline && new Date(t.slaDeadline).getTime() < now),
+    };
+  }],
+
+  ["PATCH", /^\/api\/v1\/manager\/care\/feedback\/([^/]+)\/(hide|unhide)$/, (m, body) => {
+    const f = ensureCare().feedback.find((x) => x.feedbackId === m[1]);
+    if (!f) throw new ApiError(404, "FEEDBACK_NOT_FOUND", "Không tìm thấy phản hồi.");
+    if (!body.reason) throw new ApiError(422, "REASON_REQUIRED", "Bắt buộc nhập lý do.");
+    f.hidden = m[2] === "hide";
+    save(db);
+    return null;
+  }],
+
+  ["PATCH", /^\/api\/v1\/manager\/care\/complaints\/([^/]+)\/(hide|unhide)$/, (m, body) => {
+    const x = ensureCare().complaints.find((c) => c.complaintId === m[1]);
+    if (!x) throw new ApiError(404, "COMPLAINT_NOT_FOUND", "Không tìm thấy khiếu nại.");
+    if (!body.reason) throw new ApiError(422, "REASON_REQUIRED", "Bắt buộc nhập lý do.");
+    x.hidden = m[2] === "hide";
+    save(db);
+    return null;
   }],
 
   ["POST", /^\/api\/v1\/auth\/staff\/logout$/, () => ({ ok: true })],

@@ -10,13 +10,15 @@ export const STAFF_NAV = [
   { id: "l3", code: "L3", label: "Điều phối trong ngày", roles: ["RECEPTIONIST", "MANAGER"] },
   { group: "Cổng Bác sĩ", roles: ["DOCTOR", "MANAGER"] },
   { id: "b1", code: "B1", label: "Lịch khám & Xin nghỉ", roles: ["DOCTOR", "MANAGER"] },
+  { id: "b2", code: "B2", label: "Hỗ trợ chuyên môn", roles: ["DOCTOR"] },
   { group: "Quản trị phòng khám", roles: ["MANAGER"] },
   { id: "q1", code: "Q1", label: "Duyệt nghỉ & Xung đột", roles: ["MANAGER"] },
   { id: "q2", code: "Q2", label: "Quản lý Blacklist", roles: ["MANAGER"] },
-  { group: "Ngoài phạm vi 7.2", roles: ["RECEPTIONIST", "MANAGER"] },
-  { id: null, code: "L4", label: "Hồ sơ bệnh nhân", roles: ["RECEPTIONIST", "MANAGER"] },
-  { id: null, code: "L5", label: "Công việc CSKH", roles: ["RECEPTIONIST", "MANAGER"] },
-  { id: null, code: "L6", label: "Phản hồi & khiếu nại", roles: ["RECEPTIONIST", "MANAGER"] },
+  { id: "q5", code: "Q5", label: "Báo cáo CSKH", roles: ["MANAGER"] },
+  { group: "Chăm sóc khách hàng", roles: ["RECEPTIONIST", "MANAGER"] },
+  { id: "l4", code: "L4", label: "Hồ sơ khách hàng", roles: ["RECEPTIONIST", "MANAGER"] },
+  { id: "l5", code: "L5", label: "Công việc CSKH", roles: ["RECEPTIONIST", "MANAGER"] },
+  { id: "l6", code: "L6", label: "Phản hồi & khiếu nại", roles: ["RECEPTIONIST", "MANAGER"] },
 ];
 
 export function customerFrame({ content, activeStep = 0, phone = "" }) {

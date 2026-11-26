@@ -21,15 +21,25 @@ import l3 from "./screens/l3.js";
 import b1 from "./screens/b1.js";
 import q1 from "./screens/q1.js";
 import q2 from "./screens/q2.js";
+import l4 from "./screens/l4.js";
+import l5 from "./screens/l5.js";
+import l6 from "./screens/l6.js";
+import b2 from "./screens/b2.js";
+import q5 from "./screens/q5.js";
 
-const SCREENS = { login, k1, k2, k3, k4, k5, k6, k7, l1, l2, l3, b1, q1, q2 };
+const SCREENS = { login, k1, k2, k3, k4, k5, k6, k7, l1, l2, l3, b1, b2, q1, q2, q5, l4, l5, l6 };
 const ROLE_GUARD = {
   l1: ["RECEPTIONIST", "MANAGER"],
   l2: ["RECEPTIONIST", "MANAGER"],
   l3: ["RECEPTIONIST", "MANAGER"],
   b1: ["DOCTOR", "MANAGER"],
+  b2: ["DOCTOR"],
   q1: ["MANAGER"],
   q2: ["MANAGER"],
+  q5: ["MANAGER"],
+  l4: ["RECEPTIONIST", "MANAGER"],
+  l5: ["RECEPTIONIST", "MANAGER"],
+  l6: ["RECEPTIONIST", "MANAGER"],
 };
 
 const app = document.getElementById("app");

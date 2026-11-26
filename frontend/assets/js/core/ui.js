@@ -147,3 +147,16 @@ export function readJSON(key, fallback) {
 export function writeJSON(key, v) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ }
 }
+
+/** Phân trang dùng chung: bind click vào [data-page="prev|next"] ở mount của màn. */
+export function pager({ total = 0, page = 0, size = 20 } = {}) {
+  const per = Number(size) || 20;
+  const pages = Math.max(1, Math.ceil((Number(total) || 0) / per));
+  if (pages <= 1) return "";
+  const cur = Math.min(Math.max(Number(page) || 0, 0), pages - 1);
+  return `<div class="row" style="margin-top:10px;gap:8px">
+    <button class="btn sm" data-page="prev" ${cur <= 0 ? "disabled" : ""}>&lsaquo; Trước</button>
+    <span class="small muted">Trang ${cur + 1}/${pages} · ${total} bản ghi</span>
+    <button class="btn sm" data-page="next" ${cur >= pages - 1 ? "disabled" : ""}>Sau &rsaquo;</button>
+  </div>`;
+}
