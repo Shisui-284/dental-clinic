@@ -1,6 +1,7 @@
 package com.chia.dental.care;
 
 import com.chia.dental.care.CareDtos.*;
+import com.chia.dental.patient.PatientMedicalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -74,7 +75,7 @@ public class CareQueryRepository {
               AND (CAST(:type AS VARCHAR) IS NULL OR t.task_type = CAST(:type AS VARCHAR))
               AND (CAST(:assigneeId AS BIGINT) IS NULL OR t.assignee_id = CAST(:assigneeId AS BIGINT))
               AND (CAST(:doctorId AS BIGINT) IS NULL OR a.staff_id = CAST(:doctorId AS BIGINT))
-              AND (:dueOnly = FALSE OR t.visible_from <= now())
+              AND (:dueOnly = FALSE OR t.status <> 'WAITING' OR t.visible_from <= now())
               AND (CAST(:overdue AS BOOLEAN) IS NULL
                    OR (CAST(:overdue AS BOOLEAN) = TRUE AND t.status <> 'CLOSED' AND %s)
                    OR (CAST(:overdue AS BOOLEAN) = FALSE AND NOT %s))
@@ -204,9 +205,13 @@ public class CareQueryRepository {
         List<FeedbackView> feedback = listFeedback(null, false, true, customerId, 0, 10).items();
 
         Map<String, Object> b = base.get(0);
+        boolean blacklisted = Boolean.TRUE.equals(b.get("is_blacklisted"));
+        long activeNoShow = noShow == null ? 0 : noShow;
+        PatientMedicalService.Reputation rep = PatientMedicalService.classifyReputation(blacklisted, activeNoShow, counts);
         return Optional.of(new CustomerCareOverview(customerId, (String) b.get("phone"),
-                Boolean.TRUE.equals(b.get("is_blacklisted")), MessageTime.odt(b.get("created_at")),
-                patients, counts, noShow == null ? 0 : noShow, optOuts, visits, tasks, notifs, feedback));
+                blacklisted, MessageTime.odt(b.get("created_at")),
+                patients, counts, activeNoShow, optOuts, visits, tasks, notifs, feedback,
+                rep.tier(), rep.label()));
     }
 
     // ============================================================ nhật ký gửi tin (FR-28)
@@ -382,10 +387,125 @@ public class CareQueryRepository {
         List<CareTaskView> overdueTasks = jdbc.query(TASK_SELECT + " WHERE t.status <> 'CLOSED' AND " + OVERDUE_EXPR
                 + " ORDER BY t.sla_deadline LIMIT 100", new MapSqlParameterSource(), taskMapper);
 
+        Map<String, Long> appointmentsByStatus = group("SELECT a.status, count(*) FROM appointment a WHERE "
+                + range.formatted("a.date_time") + " GROUP BY a.status", p);
+        long noShowCount = count("SELECT count(*) FROM no_show_event e WHERE NOT e.is_reversed AND "
+                + range.formatted("e.occurred_at"), p);
+
         return new CareReportSummary(from, to, byStatus, byType, overdueOpen, notifs, successRate,
                 ((Number) fb.get("n")).longValue(),
                 fb.get("avg_rating") == null ? null : ((Number) fb.get("avg_rating")).doubleValue(),
-                ((Number) fb.get("alerts")).longValue(), complaints, overdueTasks);
+                ((Number) fb.get("alerts")).longValue(), complaints, overdueTasks,
+                appointmentsByStatus, noShowCount);
+    }
+
+    public String exportReportCsv(OffsetDateTime from, OffsetDateTime to) {
+        CareReportSummary r = report(from, to);
+        StringBuilder sb = new StringBuilder("\uFEFF");
+        sb.append("Nhom chi tieu,Chi tieu,Gia tri\r\n");
+        sb.append("Ky bao cao,Tu ngay,").append(csvCell(from == null ? "Tat ca" : from.toString())).append("\r\n");
+        sb.append("Ky bao cao,Den ngay,").append(csvCell(to == null ? "Tat ca" : to.toString())).append("\r\n");
+
+        r.appointmentsByStatus().forEach((k, v) ->
+                sb.append("Lich hen theo trang thai,").append(csvCell(k)).append(',').append(v).append("\r\n"));
+        sb.append("No-Show,Tong su kien khong den hieu luc,").append(r.noShowCount()).append("\r\n");
+
+        r.tasksByStatus().forEach((k, v) ->
+                sb.append("Cong viec CSKH theo trang thai,").append(csvCell(k)).append(',').append(v).append("\r\n"));
+        r.tasksByType().forEach((k, v) ->
+                sb.append("Cong viec CSKH theo loai,").append(csvCell(k)).append(',').append(v).append("\r\n"));
+        sb.append("SLA CSKH,Cong viec mo qua han SLA,").append(r.overdueOpenTasks()).append("\r\n");
+
+        r.notificationsByChannelAndStatus().forEach((k, v) ->
+                sb.append("Thong bao theo kenh:trang thai,").append(csvCell(k)).append(',').append(v).append("\r\n"));
+        sb.append("Thong bao,Ty le gui thanh cong,").append(
+                r.notificationSuccessRate() == null ? "N/A" : String.format("%.2f%%", r.notificationSuccessRate() * 100.0)).append("\r\n");
+
+        sb.append("Danh gia & Phan hoi,Tong luot danh gia,").append(r.feedbackCount()).append("\r\n");
+        sb.append("Danh gia & Phan hoi,Diem sao trung binh,").append(
+                r.averageRating() == null ? "N/A" : String.format("%.2f", r.averageRating())).append("\r\n");
+        sb.append("Danh gia & Phan hoi,So ca canh bao do,").append(r.alertFeedbackCount()).append("\r\n");
+
+        r.complaintsByStatus().forEach((k, v) ->
+                sb.append("Khieu nai theo trang thai,").append(csvCell(k)).append(',').append(v).append("\r\n"));
+
+        if (!r.overdueTasks().isEmpty()) {
+            sb.append("\r\nDanh sach cong viec CSKH qua han SLA\r\n");
+            sb.append("Ma viec,Loai viec,Trang thai,Benh nhan,SDT,Nguoi phu trach,Han SLA,So phut qua han\r\n");
+            for (CareTaskView t : r.overdueTasks()) {
+                sb.append("CT-").append(String.format("%06d", t.taskId())).append(',')
+                        .append(csvCell(t.taskType())).append(',')
+                        .append(csvCell(t.status())).append(',')
+                        .append(csvCell(t.patientName())).append(',')
+                        .append(csvCell(t.phone())).append(',')
+                        .append(csvCell(t.assigneeName())).append(',')
+                        .append(csvCell(t.slaDeadline() == null ? "" : t.slaDeadline().toString())).append(',')
+                        .append(t.overdueMinutes()).append("\r\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    // ============================================================ nhật ký kiểm toán (NFR-04)
+    public PageResult<AuditLogView> auditLogs(String actorType, String actionType, String targetEntity, String targetId,
+                                              OffsetDateTime from, OffsetDateTime to, int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        String where = """
+            WHERE (CAST(:actorType AS VARCHAR) IS NULL OR l.actor_type = CAST(:actorType AS VARCHAR))
+              AND (CAST(:actionType AS VARCHAR) IS NULL OR l.action_type = CAST(:actionType AS VARCHAR))
+              AND (CAST(:targetEntity AS VARCHAR) IS NULL OR l.target_entity = CAST(:targetEntity AS VARCHAR))
+              AND (CAST(:targetId AS VARCHAR) IS NULL OR l.target_id = CAST(:targetId AS VARCHAR))
+              AND (CAST(:from AS TIMESTAMPTZ) IS NULL OR l.event_time >= CAST(:from AS TIMESTAMPTZ))
+              AND (CAST(:to AS TIMESTAMPTZ) IS NULL OR l.event_time < CAST(:to AS TIMESTAMPTZ))
+            """;
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("actorType", blankToNull(actorType))
+                .addValue("actionType", blankToNull(actionType))
+                .addValue("targetEntity", blankToNull(targetEntity))
+                .addValue("targetId", blankToNull(targetId))
+                .addValue("from", from).addValue("to", to)
+                .addValue("limit", safeSize).addValue("offset", (long) safePage * safeSize);
+
+        Long total = jdbc.queryForObject("SELECT count(*) FROM audit_log l " + where, p, Long.class);
+        List<AuditLogView> items = jdbc.query("""
+            SELECT l.log_id, l.actor_type, l.actor_staff_id, s.full_name AS staff_name,
+                   l.actor_customer_id, c.phone AS customer_phone,
+                   l.action_type, l.target_entity, l.target_id,
+                   l.old_value::text AS old_val, l.new_value::text AS new_val,
+                   host(l.ip_address) AS ip_addr, l.event_time
+              FROM audit_log l
+              LEFT JOIN staff_account s ON s.staff_id = l.actor_staff_id
+              LEFT JOIN customer c ON c.customer_id = l.actor_customer_id
+            """ + where + " ORDER BY l.event_time DESC, l.log_id DESC LIMIT :limit OFFSET :offset",
+                p, (rs, i) -> new AuditLogView(
+                        rs.getLong("log_id"),
+                        rs.getString("actor_type"),
+                        lng(rs, "actor_staff_id"),
+                        rs.getString("staff_name"),
+                        lng(rs, "actor_customer_id"),
+                        rs.getString("customer_phone"),
+                        rs.getString("action_type"),
+                        rs.getString("target_entity"),
+                        rs.getString("target_id"),
+                        rs.getString("old_val"),
+                        rs.getString("new_val"),
+                        rs.getString("ip_addr"),
+                        odt(rs, "event_time")
+                ));
+        return new PageResult<>(items, total == null ? 0 : total, safePage, safeSize);
+    }
+
+    private static String blankToNull(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
+    }
+
+    private static String csvCell(String val) {
+        if (val == null) return "";
+        if (val.contains(",") || val.contains("\"") || val.contains("\n") || val.contains("\r")) {
+            return "\"" + val.replace("\"", "\"\"") + "\"";
+        }
+        return val;
     }
 
     // ============================================================ helper

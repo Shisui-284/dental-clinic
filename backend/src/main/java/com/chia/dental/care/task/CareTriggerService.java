@@ -18,12 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * Tự sinh việc CSKH khi lịch hẹn chuyển "Đã hoàn tất" (UC-CSKH-02/04/05, FR-24/25).
+ * Tự sinh việc CSKH khi lịch hẹn chuyển "Đã hoàn tất" (UC-CSKH-02/04/05, FR-21/24/25/26, 5.3.5 mục 5).
  *  - POST_VISIT_CHECK: hỏi thăm sau khám theo kịch bản của dịch vụ (Care_Scenario), kèm tin tự động + link đánh giá.
  *  - RECALL: nhắc tái khám theo ngày bác sĩ đề xuất (treatment_record.next_appointment_date) hoặc chu kỳ dịch vụ.
  * Idempotent: unique index (appointment_id, task_type) cho việc SYSTEM + dedupe_key của job.
@@ -45,21 +46,57 @@ public class CareTriggerService {
     private final NotificationJobService jobService;
     private final AuditLogService audit;
 
-    /** @return số việc mới tạo. */
+    public record GeneratedTaskSummary(
+            Long taskId,
+            String taskCode,
+            String taskType,
+            String category,
+            OffsetDateTime scheduledAt,
+            OffsetDateTime slaDeadline) {}
+
+    /** Gọi từ listener AFTER_COMMIT hoặc job đối soát (mở transaction riêng). */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int onAppointmentCompleted(long appointmentId) {
+        return generateTasksInternal(appointmentId).size();
+    }
+
+    /** Gọi ngay trong transaction hoàn tất khám để trả danh sách generatedCareTasks theo hợp đồng 5.3.5 mục 5. */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public List<GeneratedTaskSummary> ensureTasksInCurrentTx(long appointmentId) {
+        return generateTasksInternal(appointmentId);
+    }
+
+    /**
+     * Tự động đóng các việc nhắc tái khám (RECALL) đang mở của bệnh nhân khi khách hàng đã đặt lịch hẹn mới.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public int closeOpenRecallsOnNewBooking(long patientId, String appointmentCode) {
+        OffsetDateTime now = OffsetDateTime.now(CareConstants.ZONE);
+        String note = "Tự động đóng: Bệnh nhân đã có lịch hẹn mới (" + appointmentCode + ").";
+        return jdbc.update("""
+            UPDATE care_task
+               SET status = 'CLOSED',
+                   result_note = ?,
+                   completed_at = ?
+             WHERE patient_id = ?
+               AND task_type = 'RECALL'
+               AND status IN ('WAITING', 'IN_PROGRESS')
+            """, note, now, patientId);
+    }
+
+    private List<GeneratedTaskSummary> generateTasksInternal(long appointmentId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT a.status, a.patient_id, p.customer_id
               FROM appointment a JOIN patient_profile p ON p.patient_id = a.patient_id
              WHERE a.appointment_id = ?
             """, appointmentId);
-        if (rows.isEmpty() || !"COMPLETED".equals(rows.get(0).get("status"))) return 0;
+        if (rows.isEmpty() || !"COMPLETED".equals(rows.get(0).get("status"))) return List.of();
         long patientId = ((Number) rows.get(0).get("patient_id")).longValue();
         long customerId = ((Number) rows.get(0).get("customer_id")).longValue();
 
         OffsetDateTime now = OffsetDateTime.now(CareConstants.ZONE);
         int slaHours = config.getInt("care_sla_hours", 48);
-        int created = 0;
+        List<GeneratedTaskSummary> createdList = new ArrayList<>();
 
         // ---- hỏi thăm sau khám
         Optional<Scenario> scenario = resolveScenario(appointmentId);
@@ -71,7 +108,7 @@ public class CareTriggerService {
             CareTask task = save(appointmentId, patientId, CareConstants.TYPE_POST_VISIT, sc.scenarioId(), now, scheduled, scheduled, sla);
             jobService.enqueue("POST_VISIT:" + appointmentId, NotificationType.POST_VISIT_CHECK, customerId, patientId,
                     appointmentId, task.getTaskId(), null, scheduled);
-            created++;
+            createdList.add(toSummary(task, sc.category()));
         }
 
         // ---- nhắc tái khám
@@ -83,16 +120,16 @@ public class CareTriggerService {
             if (visible.isBefore(now)) visible = now;
             OffsetDateTime sla = workingTime.addWorkingHours(visible, slaHours);
             Long scenarioId = scenario.map(Scenario::scenarioId).orElse(null);
-            save(appointmentId, patientId, CareConstants.TYPE_RECALL, scenarioId, now, due, visible, sla);
-            created++;
+            CareTask task = save(appointmentId, patientId, CareConstants.TYPE_RECALL, scenarioId, now, due, visible, sla);
+            createdList.add(toSummary(task, scenario.map(Scenario::category).orElse(null)));
         }
 
-        if (created == 0) {
+        if (createdList.isEmpty()) {
             log.info("Lịch {}: không phát sinh công việc CSKH", appointmentId);
         } else {
-            audit.logSystem("CARE_TASK_AUTO_CREATE", "appointment", appointmentId, null, Map.of("createdTasks", created));
+            audit.logSystem("CARE_TASK_AUTO_CREATE", "appointment", appointmentId, null, Map.of("createdTasks", createdList.size()));
         }
-        return created;
+        return createdList;
     }
 
     /**
@@ -120,11 +157,22 @@ public class CareTriggerService {
 
     private CareTask save(long appointmentId, long patientId, String type, Long scenarioId, OffsetDateTime now,
                           OffsetDateTime scheduled, OffsetDateTime visible, OffsetDateTime sla) {
-        return taskRepository.save(CareTask.builder()
+        return taskRepository.saveAndFlush(CareTask.builder()
                 .appointmentId(appointmentId).patientId(patientId).taskType(type).source(CareConstants.SOURCE_SYSTEM)
                 .careScenarioId(scenarioId).assigneeId(assigneeSelector.nextForTask())
                 .createdAt(now).scheduledAt(scheduled).visibleFrom(visible).slaDeadline(sla)
                 .status(CareConstants.TASK_WAITING).isOverdue(false).build());
+    }
+
+    private static GeneratedTaskSummary toSummary(CareTask t, String category) {
+        return new GeneratedTaskSummary(
+                t.getTaskId(),
+                String.format("CT-%06d", t.getTaskId()),
+                t.getTaskType(),
+                category,
+                t.getScheduledAt(),
+                t.getSlaDeadline()
+        );
     }
 
     private record Scenario(long scenarioId, String category, int minDays) {}

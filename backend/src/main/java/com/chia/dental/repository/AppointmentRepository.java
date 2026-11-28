@@ -73,6 +73,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("""
         SELECT a FROM Appointment a
+        JOIN FETCH a.patient p
+        JOIN FETCH p.customer
+        JOIN FETCH a.staff
         WHERE a.status = 'PENDING'
           AND a.holdUntil IS NOT NULL
           AND a.holdUntil <= :now

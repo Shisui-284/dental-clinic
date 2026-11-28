@@ -18,11 +18,21 @@ const TASK_TYPE = {
 };
 
 const NOTIF_TYPE = {
+  OTP: "Mã OTP xác thực",
   APPOINTMENT_REMINDER: "Nhắc lịch 24h",
   APPOINTMENT_CONFIRMED: "Xác nhận lịch",
+  APPOINTMENT_RESCHEDULED: "Đổi lịch hẹn",
+  APPOINTMENT_CANCELLED: "Hủy lịch hẹn",
   POST_VISIT_CHECK: "Hỏi thăm sau khám",
   RECALL: "Mời tái khám",
   BIRTHDAY: "Chúc mừng sinh nhật",
+};
+
+const REPUTATION_TAG = {
+  LOYAL: "done",
+  NORMAL: "checked",
+  WARNING: "pending",
+  RESTRICTED: "noshow",
 };
 
 const NOTIF_STATUS = {
@@ -77,6 +87,7 @@ export default {
         </div>
         <div class="spacer"></div>
         ${customerId ? `<a class="btn sm" href="#/l4">&larr; Danh sách khách</a>` : ""}
+        <button class="btn sm primary" data-new-patient>+ Tạo hồ sơ bệnh nhân</button>
         <a class="btn sm" href="#/l5?tab=logs">Nhật ký gửi tin</a>
       </div>
 
@@ -98,10 +109,23 @@ export default {
       ctx.navigate("l4", q ? { q } : {});
     };
 
-    root.addEventListener("click", (e) => {
+    root.addEventListener("click", async (e) => {
       const open = e.target.closest("[data-open]");
       if (open) {
         ctx.navigate("l4", { id: open.dataset.open });
+        return;
+      }
+      const newPt = e.target.closest("[data-new-patient]");
+      if (newPt) {
+        openCreatePatient(ctx);
+        return;
+      }
+      const p360 = e.target.closest("[data-patient-360]");
+      if (p360) {
+        try {
+          const data = await api.patient360(p360.dataset.patient360);
+          openPatient360Drawer(data, ctx);
+        } catch (ex) { toast(ex.message, "err"); }
         return;
       }
       const opt = e.target.closest("[data-optout]");
@@ -137,14 +161,16 @@ function detailView(d) {
     <div class="card" style="margin-bottom:14px">
       <div class="row" style="gap:10px;flex-wrap:wrap">
         <b style="font-size:18px">${esc(d.phone || "—")}</b>
+        ${d.reputationLabel ? `<span class="tag ${REPUTATION_TAG[d.reputationTier] || ""}">${esc(d.reputationLabel)}</span>` : ""}
         ${d.blacklisted ? '<span class="tag noshow">Blacklist</span>' : ""}
         ${activeOptOut ? '<span class="tag cancelled">Từ chối nhận tin</span>' : '<span class="tag done">Đang nhận tin CSKH</span>'}
         ${d.activeNoShowCount ? `<span class="tag pending">No-show ${d.activeNoShowCount}</span>` : ""}
         <div class="spacer"></div>
         <span class="small muted">Khách tạo ngày ${fmtDate(d.createdAt)}</span>
       </div>
-      <div class="small" style="margin-top:8px">
-        ${(d.patients || []).length ? d.patients.map((p) => `${esc(p.fullName)}${p.birthYear ? " (" + p.birthYear + ")" : ""}`).join(" · ") : "Chưa có hồ sơ bệnh nhân"}
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        <span class="small muted">Hồ sơ bệnh nhân (bấm xem 360 & tiền sử y tế):</span>
+        ${(d.patients || []).length ? d.patients.map((p) => `<button type="button" class="chip" data-patient-360="${esc(p.patientId)}">${esc(p.fullName)}${p.birthYear ? " (" + p.birthYear + ")" : ""} · 360</button>`).join("") : '<span class="small muted">Chưa có hồ sơ bệnh nhân</span>'}
       </div>
     </div>
 
@@ -278,5 +304,127 @@ function openOptOut(customerId, optedOut, ctx) {
     } catch (ex) {
       toast(ex.message, "err");
     }
+  };
+}
+
+function openCreatePatient(ctx) {
+  const year = new Date().getFullYear();
+  const d = drawer({
+    title: "Tạo hồ sơ bệnh nhân mới",
+    sub: "Tiền sử y tế sẽ tự động mã hóa AES-256-GCM khi lưu vào CSDL",
+    body: `
+      <label class="field"><span class="lbl">Số điện thoại khách hàng <span class="req">*</span></span>
+        <input type="tel" data-phone maxlength="10" placeholder="0912345678"></label>
+      <div class="grid-2">
+        <label class="field"><span class="lbl">Họ và tên <span class="req">*</span></span>
+          <input type="text" data-name maxlength="100" placeholder="Nguyễn Văn A"></label>
+        <label class="field"><span class="lbl">Năm sinh <span class="req">*</span></span>
+          <input type="number" data-year min="1900" max="${year}" placeholder="1995"></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span class="lbl">Giới tính</span>
+          <select data-gender>
+            <option value="MALE">Nam</option>
+            <option value="FEMALE">Nữ</option>
+            <option value="OTHER" selected>Khác</option>
+          </select></label>
+        <label class="field"><span class="lbl">Địa chỉ</span>
+          <input type="text" data-address maxlength="255" placeholder="Quận 1, TP.HCM"></label>
+      </div>
+      <label class="field"><span class="lbl">Tiền sử y tế / Dị ứng (Cảnh báo đỏ)</span>
+        <textarea data-med maxlength="4000" placeholder="VD: Dị ứng Penicillin, tiểu đường tuýp 2, huyết áp cao..."></textarea>
+        <div class="help">Nếu nhập, hệ thống sẽ mã hóa AES-256 và bật cảnh báo đỏ cho bác sĩ khi khám.</div></label>`,
+    footer: `<button class="btn" data-cancel>Hủy</button><div class="spacer"></div>
+      <button class="btn primary" data-save>Tạo hồ sơ</button>`,
+  });
+  d.root.querySelector("[data-cancel]").onclick = () => d.close();
+  d.root.querySelector("[data-save]").onclick = async () => {
+    const phone = d.root.querySelector("[data-phone]").value.replace(/\D/g, "");
+    const fullName = d.root.querySelector("[data-name]").value.trim();
+    const birthYear = Number(d.root.querySelector("[data-year]").value);
+    const gender = d.root.querySelector("[data-gender]").value;
+    const address = d.root.querySelector("[data-address]").value.trim();
+    const medicalHistory = d.root.querySelector("[data-med]").value.trim();
+    if (!/^0\d{9}$/.test(phone) || !fullName || !birthYear) {
+      toast("Vui lòng nhập SĐT hợp lệ (10 số), họ tên và năm sinh.", "err");
+      return;
+    }
+    try {
+      await api.createPatient({
+        phone, fullName, birthYear, gender,
+        ...(address ? { address } : {}),
+        ...(medicalHistory ? { medicalHistory } : {}),
+        consentAccepted: true,
+      });
+      toast("Đã tạo hồ sơ bệnh nhân thành công.", "ok");
+      d.close();
+      ctx.refresh();
+    } catch (ex) { toast(ex.message, "err"); }
+  };
+}
+
+function openPatient360Drawer(p, ctx) {
+  const year = new Date().getFullYear();
+  const d = drawer({
+    title: `${esc(p.fullName)} (${esc(p.patientCode || `BN-${p.patientId}`)})`,
+    sub: `${esc(p.phone || "")} · ${esc(p.reputationLabel || "")}`,
+    body: `
+      ${p.hasMedicalAlert
+        ? `<div class="banner danger"><div><b>⚠ CẢNH BÁO ĐỎ TIỀN SỬ Y TẾ (AES-256):</b><div style="margin-top:4px">${esc(p.medicalHistory || "Có tiền sử bệnh cần lưu ý")}</div></div></div>`
+        : `<div class="banner info small">Chưa ghi nhận cảnh báo tiền sử y tế / dị ứng.</div>`}
+      <dl class="kv" style="margin-top:10px">
+        <dt>Năm sinh</dt><dd>${esc(p.birthYear || "—")}</dd>
+        <dt>Giới tính</dt><dd>${esc(p.gender || "—")}</dd>
+        <dt>Địa chỉ</dt><dd>${esc(p.address || "—")}</dd>
+      </dl>
+
+      <hr class="sep">
+      <div class="card-title">Tiến trình điều trị nhiều buổi (${(p.treatmentProgresses || []).length})</div>
+      ${(p.treatmentProgresses || []).length ? `<div class="stack" style="margin-bottom:12px">
+        ${p.treatmentProgresses.map((tp) => `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px">
+          <div class="row"><b>${esc(tp.serviceName)}</b><div class="spacer"></div><span class="tag checked">${esc(tp.progressDisplay || `Buổi ${tp.currentSession}/${tp.totalSessions}`)}</span></div>
+          <div class="small muted">Trạng thái: ${esc(tp.status)} · Bắt đầu: ${fmtDate(tp.startDate)}${tp.expectedEnd ? ` · Dự kiến xong: ${fmtDate(tp.expectedEnd)}` : ""}</div>
+        </div>`).join("")}
+      </div>` : `<div class="small muted" style="margin-bottom:12px">Chưa có tiến trình điều trị nhiều buổi.</div>`}
+
+      <div class="card-title">Lịch sử điều trị (${(p.treatmentRecords || []).length})</div>
+      ${(p.treatmentRecords || []).length ? `<div class="stack" style="margin-bottom:14px">
+        ${p.treatmentRecords.slice(0, 5).map((r) => `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px">
+          <div class="row"><b>${fmtDateTime(r.appointmentTime)}</b><div class="spacer"></div><span class="small muted">${esc(r.doctorName || "")}</span></div>
+          <div class="small">${esc(r.services || "")}</div>
+          <div class="small muted" style="margin-top:3px">Kết quả: ${esc(r.treatmentResult || "—")}</div>
+        </div>`).join("")}
+      </div>` : `<div class="small muted" style="margin-bottom:14px">Chưa có bản ghi điều trị.</div>`}
+
+      <hr class="sep">
+      <div class="card-title">Cập nhật thông tin & tiền sử y tế</div>
+      <div class="grid-2">
+        <label class="field"><span class="lbl">Họ tên <span class="req">*</span></span>
+          <input type="text" data-u-name value="${esc(p.fullName || "")}"></label>
+        <label class="field"><span class="lbl">Năm sinh <span class="req">*</span></span>
+          <input type="number" data-u-year min="1900" max="${year}" value="${esc(p.birthYear || "")}"></label>
+      </div>
+      <label class="field"><span class="lbl">Địa chỉ</span>
+        <input type="text" data-u-addr value="${esc(p.address || "")}"></label>
+      <label class="field"><span class="lbl">Tiền sử y tế / Dị ứng (AES-256)</span>
+        <textarea data-u-med maxlength="4000" placeholder="Để trống nếu muốn xóa tiền sử...">${esc(p.medicalHistory || "")}</textarea></label>`,
+    footer: `<button class="btn" data-close>Đóng</button><div class="spacer"></div>
+      <button class="btn primary" data-update>Lưu cập nhật</button>`,
+  });
+  d.root.querySelector("[data-close]").onclick = () => d.close();
+  d.root.querySelector("[data-update]").onclick = async () => {
+    const fullName = d.root.querySelector("[data-u-name]").value.trim();
+    const birthYear = Number(d.root.querySelector("[data-u-year]").value);
+    const address = d.root.querySelector("[data-u-addr]").value.trim();
+    const medicalHistory = d.root.querySelector("[data-u-med]").value.trim();
+    if (!fullName || !birthYear) { toast("Họ tên và năm sinh không được trống.", "err"); return; }
+    try {
+      await api.updatePatient(p.patientId, {
+        fullName, birthYear, gender: p.gender || "OTHER", address, medicalHistory,
+      });
+      toast("Đã cập nhật hồ sơ bệnh nhân & mã hóa tiền sử y tế.", "ok");
+      d.close();
+      ctx.refresh();
+    } catch (ex) { toast(ex.message, "err"); }
   };
 }

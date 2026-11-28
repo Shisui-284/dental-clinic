@@ -87,8 +87,8 @@ public class AppointmentDtos {
 
     @Data
     public static class StaffCreateAppointmentRequest {
-        @NotBlank(message = "Vui lòng chọn nguồn đặt lịch (PHONE, SOCIAL, WALK_IN)")
-        @Pattern(regexp = "^(PHONE|SOCIAL|WALK_IN)$", message = "source phải là PHONE, SOCIAL hoặc WALK_IN")
+        @NotBlank(message = "Vui lòng chọn nguồn đặt lịch (PHONE, SOCIAL, WALK_IN, FOLLOW_UP)")
+        @Pattern(regexp = "^(PHONE|SOCIAL|WALK_IN|FOLLOW_UP)$", message = "source phải là PHONE, SOCIAL, WALK_IN hoặc FOLLOW_UP")
         private String source;
 
         @NotBlank(message = "Số điện thoại khách hàng không được để trống")
@@ -105,7 +105,7 @@ public class AppointmentDtos {
 
         private Long chairId; // Tùy chọn: nếu null tự động chọn ghế trống
 
-        private OffsetDateTime dateTime; // Tùy chọn với WALK_IN (mặc định now), bắt buộc với PHONE/SOCIAL
+        private OffsetDateTime dateTime; // Tùy chọn với WALK_IN (mặc định now), bắt buộc với PHONE/SOCIAL/FOLLOW_UP
 
         private List<Long> serviceIds; // Tùy chọn nếu có temporaryService (WALK_IN)
 
@@ -113,6 +113,8 @@ public class AppointmentDtos {
         private TemporaryServiceDto temporaryService; // Dịch vụ tạm thời (is_temporary = true, service_id = null)
 
         private Boolean isPriority = false; // Đánh dấu ca cấp cứu ưu tiên
+
+        private Boolean consentAccepted = true; // Ghi nhận đồng ý xử lý dữ liệu qua điện thoại/trực tiếp (UC-DL-04)
 
         @Size(max = 500)
         private String note;
@@ -155,6 +157,14 @@ public class AppointmentDtos {
     public static class CancelAppointmentRequest {
         @NotBlank(message = "Vui lòng nhập lý do hủy lịch")
         @Size(max = 255)
+        private String cancelReason;
+    }
+
+    /** Lý do hủy tùy chọn với khách hàng tự hủy (SRS UC-DL-07). */
+    @Data
+    public static class CustomerCancelAppointmentRequest {
+        @JsonAlias("reason")
+        @Size(max = 255, message = "Lý do hủy tối đa 255 ký tự")
         private String cancelReason;
     }
 

@@ -1,8 +1,7 @@
 /** L2 — Tạo lịch hộ / vãng lai / cấp cứu */
 import { api } from "../api/index.js";
-import { esc, toast, ticker } from "../core/ui.js";
+import { esc, toast, ticker, confirmDanger, todayKey } from "../core/ui.js";
 import { fmtTime, fmtDate, money, sourceLabel } from "../core/format.js";
-import { todayKey } from "../core/ui.js";
 
 const SOURCES = ["RECEPTION", "SOCIAL", "WALK_IN", "EMERGENCY", "FOLLOW_UP"];
 
@@ -160,6 +159,12 @@ export default {
         });
         const morning = res.slots.filter((s) => new Date(s.start).getHours() < 12);
         const afternoon = res.slots.filter((s) => new Date(s.start).getHours() >= 12);
+        if (res.holiday) {
+          slotsBox.innerHTML = `<div class="banner warn"><b>Phòng khám nghỉ lễ${res.holidayName ? `: ${esc(res.holidayName)}` : ""}.</b> Vui lòng chọn ngày làm việc khác.</div>`;
+          start = null;
+          paintSummary();
+          return;
+        }
         if (!res.slots.some((s) => s.available)) {
           slotsBox.innerHTML = `<div class="empty"><b>Không còn khung trong ngày</b>Gợi ý chọn ngày khác.</div>`;
           start = null;
@@ -241,8 +246,36 @@ export default {
       if (!/^0\d{9}$/.test(p)) return;
       try {
         const r = await api.checkPhone(p);
-        if (r.isBlacklisted) box.innerHTML = `<div class="banner warn" style="margin:8px 0 0">Khách đang bị khóa tự đặt lịch (blacklist) — lễ tân vẫn được tạo lịch hộ.</div>`;
-        else if (r.hasProfile) box.innerHTML = `<div class="help">Đã có hồ sơ với số này${r.lastVisit ? ` · lần khám gần nhất ${fmtDate(r.lastVisit)}` : ""}.</div>`;
+        let html = "";
+        if (r.isBlacklisted) {
+          html += `<div class="banner warn" style="margin:8px 0 0">Khách đang bị khóa tự đặt lịch (blacklist) — lễ tân vẫn được tạo lịch hộ.</div>`;
+        } else if (r.hasProfile) {
+          html += `<div class="help" style="margin-top:6px">Đã có hồ sơ với số này${r.lastVisit ? ` · lần khám gần nhất ${fmtDate(r.lastVisit)}` : ""}${r.suggestedDoctorName ? ` · BS gần nhất: <b>${esc(r.suggestedDoctorName)}</b>` : ""}.</div>`;
+        }
+        if (Array.isArray(r.patients) && r.patients.length) {
+          html += `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">
+            <span class="small muted">Chọn nhanh hồ sơ:</span>
+            ${r.patients.map((pt, idx) => `<button type="button" class="chip" data-pick-pt="${idx}">${esc(pt.fullName)} (${esc(pt.birthYear)})</button>`).join("")}
+          </div>`;
+        }
+        box.innerHTML = html;
+        box.querySelectorAll("[data-pick-pt]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const pt = r.patients[Number(btn.dataset.pickPt)];
+            if (!pt) return;
+            root.querySelector("[data-name]").value = pt.fullName || "";
+            root.querySelector("[data-year]").value = pt.birthYear || "";
+            root.querySelector("[data-new]").checked = false;
+            if (r.suggestedDoctorId) {
+              const docSel = root.querySelector("[data-doctor]");
+              if (docSel && Array.from(docSel.options).some((o) => o.value === r.suggestedDoctorId)) {
+                docSel.value = r.suggestedDoctorId;
+              }
+            }
+            toast(`Đã điền hồ sơ ${pt.fullName}.`, "ok");
+            loadSlots();
+          });
+        });
       } catch { /* ignore */ }
     });
 
@@ -262,9 +295,13 @@ export default {
       if (errs.length) { alertBox.innerHTML = `<div class="banner danger">${errs.map(esc).join("<br>")}</div>`; return; }
 
       if (source === "EMERGENCY" || source === "WALK_IN") {
-        const ok = window.confirm(source === "EMERGENCY"
-          ? "Tạo lịch CẤP CỨU? Chỉ dùng khung còn trống, không hủy/dời lịch khác."
-          : "Tiếp nhận khách VÃNG LAI và chuyển thẳng sang Đã đến?");
+        const ok = await confirmDanger({
+          title: source === "EMERGENCY" ? "Tạo lịch CẤP CỨU?" : "Tiếp nhận khách VÃNG LAI?",
+          text: source === "EMERGENCY"
+            ? "Hệ thống chỉ chèn vào khung giờ còn trống, tuyệt đối không tự hủy hay dời lịch đã xác nhận của khách khác."
+            : "Lịch sẽ chuyển thẳng sang trạng thái Đã đến (CHECKED_IN) ngay sau khi tạo.",
+          confirmLabel: source === "EMERGENCY" ? "Tạo lịch cấp cứu" : "Tiếp nhận ngay",
+        });
         if (!ok) return;
       }
 

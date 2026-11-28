@@ -18,6 +18,12 @@ public class PublicFeedbackController {
 
     private final FeedbackService service;
 
+    @GetMapping("/verify-token")
+    @Operation(summary = "Xác thực token đánh giá qua query param (?token=...) theo chuẩn API 5.3.4")
+    public ApiResponse<FeedbackLinkInfo> verifyToken(@RequestParam String token) {
+        return ApiResponse.ok(service.linkInfo(token));
+    }
+
     @GetMapping("/{token}")
     @Operation(summary = "Thông tin hiển thị trên trang đánh giá (phòng khám, giờ khám, bác sĩ, dịch vụ); link hết hạn/đã dùng trả 410")
     public ApiResponse<FeedbackLinkInfo> info(@PathVariable String token) {

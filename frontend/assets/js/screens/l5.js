@@ -20,8 +20,11 @@ const TASK_TYPE = {
 };
 
 const NOTIF_TYPE = {
+  OTP: "Mã OTP xác thực",
   APPOINTMENT_REMINDER: "Nhắc lịch 24h",
   APPOINTMENT_CONFIRMED: "Xác nhận lịch",
+  APPOINTMENT_RESCHEDULED: "Đổi lịch hẹn",
+  APPOINTMENT_CANCELLED: "Hủy lịch hẹn",
   POST_VISIT_CHECK: "Hỏi thăm sau khám",
   RECALL: "Mời tái khám",
   BIRTHDAY: "Chúc mừng sinh nhật",
@@ -45,6 +48,7 @@ export default {
     const tab = ctx.params.get("tab") === "logs" ? "logs" : "tasks";
     const page = Math.max(0, Number(ctx.params.get("page")) || 0);
     const status = ctx.params.get("status") || "";
+    const type = ctx.params.get("type") || "";
     const overdue = ctx.params.get("overdue") === "1";
     const includeNotYetDue = ctx.params.get("all") === "1";
     const lstatus = ctx.params.get("lstatus") || "";
@@ -71,6 +75,7 @@ export default {
           api.careDashboard(),
           api.staffCareTasks({
             ...(status ? { status } : {}),
+            ...(type ? { type } : {}),
             ...(overdue ? { overdue: true } : {}),
             includeNotYetDue,
             page,
@@ -89,8 +94,14 @@ export default {
         </div>
         <div class="spacer"></div>
         ${tab === "tasks"
-          ? `<label class="row small">Trạng thái
-              <select data-filter-status style="width:190px;height:36px">
+          ? `<label class="row small">Loại việc
+              <select data-filter-type style="width:165px;height:36px">
+                <option value="">Tất cả</option>
+                ${Object.entries(TASK_TYPE).map(([k, v]) => `<option value="${k}" ${type === k ? "selected" : ""}>${esc(v)}</option>`).join("")}
+              </select>
+            </label>
+            <label class="row small">Trạng thái
+              <select data-filter-status style="width:185px;height:36px">
                 <option value="">Tất cả</option>
                 ${Object.entries(TASK_STATUS).map(([k, v]) => `<option value="${k}" ${status === k ? "selected" : ""}>${esc(v.label)}</option>`).join("")}
               </select>
@@ -133,7 +144,7 @@ export default {
           if (v) p[k] = v;
         });
       } else {
-        ["status", "overdue", "all"].forEach((k) => {
+        ["status", "type", "overdue", "all"].forEach((k) => {
           const v = ctx.params.get(k);
           if (v) p[k] = v;
         });
@@ -142,6 +153,8 @@ export default {
     };
     const go = (extra) => ctx.navigate("l5", base(extra));
 
+    const tp = root.querySelector("[data-filter-type]");
+    if (tp) tp.onchange = (e) => go({ type: e.target.value, page: "0" });
     const st = root.querySelector("[data-filter-status]");
     if (st) st.onchange = (e) => go({ status: e.target.value, page: "0" });
     const od = root.querySelector("[data-filter-overdue]");
@@ -281,8 +294,8 @@ function openTask(t, ctx) {
       </dl>`,
     footer: `
       ${t.status === "WAITING" ? '<button class="btn primary" data-start>Nhận xử lý</button>' : ""}
-      ${["WAITING", "IN_PROGRESS"].includes(t.status) ? '<button class="btn" data-medical>Chuyển bác sĩ</button>' : ""}
-      ${t.status === "IN_PROGRESS" ? '<button class="btn" data-close>Đóng việc</button>' : ""}
+      ${t.status === "IN_PROGRESS" ? '<button class="btn" data-medical>Chuyển bác sĩ</button>' : ""}
+      ${t.status === "IN_PROGRESS" ? '<button class="btn primary" data-close>Đóng việc</button>' : ""}
       ${t.taskType === "RECALL" && t.status !== "CLOSED" ? '<button class="btn" data-recall>Gửi tin tái khám</button>' : ""}
       <div class="spacer"></div><button class="btn" data-dismiss>Đóng</button>`,
   });

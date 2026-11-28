@@ -57,7 +57,7 @@ public class ComplaintService {
     @Transactional(readOnly = true)
     public ComplaintView get(UserPrincipal actor, long id) {
         if (CareConstants.ROLE_DOCTOR.equals(actor.getRole()) && !queries.complaintBelongsToDoctor(id, actor.getId())) {
-            throw new BusinessException("FORBIDDEN_SCOPE", "Bạn chỉ xem được khiếu nại thuộc bệnh nhân bạn trực tiếp khám.", HttpStatus.FORBIDDEN);
+            throw new BusinessException("ACCESS_DENIED_SCOPE", "Bạn chỉ xem được khiếu nại thuộc bệnh nhân bạn trực tiếp khám.", HttpStatus.FORBIDDEN);
         }
         ComplaintView v = queries.findComplaint(id).orElseThrow(ComplaintService::notFound);
         return CareConstants.ROLE_DOCTOR.equals(actor.getRole()) ? withoutPhone(v) : v;
@@ -78,7 +78,7 @@ public class ComplaintService {
             throw new BusinessException("INVALID_SEVERITY", "Mức độ phải là LOW, MEDIUM hoặc HIGH.", HttpStatus.BAD_REQUEST);
         }
         OffsetDateTime now = OffsetDateTime.now(CareConstants.ZONE);
-        Complaint c = repository.save(Complaint.builder()
+        Complaint c = repository.saveAndFlush(Complaint.builder()
                 .patientId(req.patientId()).feedbackId(req.feedbackId()).content(req.content().trim())
                 .severity(severity).handlerId(assigneeSelector.nextForComplaint()).status(CareConstants.CMP_OPEN)
                 .slaDeadline(workingTime.addWorkingHours(now, config.getInt("care_sla_hours", 48)))
@@ -116,7 +116,7 @@ public class ComplaintService {
             c.setHandlerId(actor.getId()); // người nhận xử lý trở thành người phụ trách
         }
         c.setStatus(target);
-        repository.save(c);
+        repository.saveAndFlush(c);
         audit.logStaff(actor.getId(), "COMPLAINT_STATUS", "complaint", id, old, Map.of("status", target));
         return queries.findComplaint(id).orElseThrow(ComplaintService::notFound);
     }
@@ -130,7 +130,7 @@ public class ComplaintService {
         c.setIsHidden(hide);
         c.setHiddenBy(hide ? actor.getId() : null);
         c.setHiddenAt(hide ? OffsetDateTime.now(CareConstants.ZONE) : null);
-        repository.save(c);
+        repository.saveAndFlush(c);
         audit.logStaff(actor.getId(), hide ? "COMPLAINT_HIDE" : "COMPLAINT_UNHIDE", "complaint", id,
                 Map.of("hidden", !hide), Map.of("hidden", hide, "reason", reason));
     }

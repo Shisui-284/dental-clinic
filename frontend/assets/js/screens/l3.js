@@ -1,4 +1,4 @@
-/** L3 — Điều phối lịch trong ngày + Đã đến / Không đến / Hoàn tác */
+/** L3 — Điều phối lịch trong ngày + Đã đến / Không đến / Hoàn tác / Lọc ghế & ca nghỉ */
 import { api } from "../api/index.js";
 import { esc, toast, drawer, confirmDanger, ticker, todayKey } from "../core/ui.js";
 import { fmtDate, fmtTime, fmtRange, statusTag, sourceLabel, money, statusMeta } from "../core/format.js";
@@ -11,24 +11,41 @@ export default {
     const date = ctx.params.get("date") || todayKey();
     const doctorId = ctx.params.get("doctorId") || "";
     const status = ctx.params.get("status") || "";
+    const chairId = ctx.params.get("chairId") || "";
+    const onlyConflict = ctx.params.get("conflict") === "1";
+    const q = (ctx.params.get("q") || "").trim();
+
     let items = [];
     let doctors = [];
+    let chairs = [];
     let leaves = [];
     let error = null;
     try {
-      const [r, ds, sch] = await Promise.all([
+      const [r, ds, ch, sch] = await Promise.all([
         api.staffAppointments({ date }),
         api.doctors(),
+        api.staffChairs().catch(() => []),
         api.schedules(date),
       ]);
       items = r.items || [];
       doctors = ds.filter((d) => d.isActive);
+      chairs = Array.isArray(ch) ? ch : [];
       leaves = sch.leaves || [];
     } catch (ex) { error = ex.message; }
 
+    ctx._l3Cache = { items, doctors, chairs };
+
+    const qLower = q.toLowerCase();
     const filtered = items
       .filter((a) => (doctorId ? a.doctorId === doctorId : true))
-      .filter((a) => (status ? a.status === status : true));
+      .filter((a) => (status ? a.status === status : true))
+      .filter((a) => (chairId ? (a.chairIdNum === chairId || a.chairId === chairId) : true))
+      .filter((a) => (onlyConflict ? (a.hasLeaveConflict || leaves.some((l) => l.doctorId === a.doctorId)) : true))
+      .filter((a) => (!qLower ? true : (
+        String(a.patientName || "").toLowerCase().includes(qLower)
+        || String(a.phone || "").toLowerCase().includes(qLower)
+        || String(a.code || "").toLowerCase().includes(qLower)
+      )));
 
     const kpi = {
       total: items.filter((a) => a.status !== "CANCELLED").length,
@@ -46,7 +63,7 @@ export default {
       </div>
 
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
-      ${leaves.length ? `<div class="banner danger"><b>${leaves.length} bác sĩ có lịch nghỉ trong ngày.</b>
+      ${leaves.length ? `<div class="banner danger"><b>${leaves.length} bác sĩ có lịch nghỉ trong ngày:</b>
         ${leaves.map((l) => esc(l.doctorName)).join(", ")}. Các lịch bị ảnh hưởng <b>không tự hủy/dời</b> — lễ tân liên hệ khách đổi lịch.</div>` : ""}
 
       <div class="kpi">
@@ -57,17 +74,24 @@ export default {
       </div>
 
       <div class="card" style="padding:14px 16px;margin-bottom:14px">
-        <div class="row" style="flex-wrap:wrap">
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          <input type="search" data-q value="${esc(q)}" placeholder="Tìm tên, SĐT, mã lịch..." style="width:210px;height:34px">
           <label class="row small">Bác sĩ
-            <select data-doctor style="width:180px;height:34px">
+            <select data-doctor style="width:170px;height:34px">
               <option value="">Tất cả</option>
               ${doctors.map((d) => `<option value="${esc(d.id)}" ${doctorId === d.id ? "selected" : ""}>${esc(d.name)}</option>`).join("")}
             </select></label>
+          <label class="row small">Ghế nha
+            <select data-chair style="width:140px;height:34px">
+              <option value="">Tất cả ghế</option>
+              ${chairs.map((c) => `<option value="${esc(c.id)}" ${chairId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+            </select></label>
           <label class="row small">Trạng thái
-            <select data-status style="width:170px;height:34px">
+            <select data-status style="width:155px;height:34px">
               <option value="">Tất cả</option>
               ${Object.entries({ PENDING: "Chờ xác nhận", CONFIRMED: "Đã xác nhận", CHECKED_IN: "Đã đến", NO_SHOW: "Không đến", COMPLETED: "Đã hoàn tất" }).map(([k, v]) => `<option value="${k}" ${status === k ? "selected" : ""}>${v}</option>`).join("")}
             </select></label>
+          <label class="check small" style="margin:0"><input type="checkbox" data-conflict ${onlyConflict ? "checked" : ""}> Trùng ca nghỉ BS</label>
           <div class="spacer"></div>
           <a class="btn sm" href="#/l2">+ Tạo lịch</a>
           <a class="btn sm" href="#/l1">Duyệt lịch chờ</a>
@@ -78,7 +102,8 @@ export default {
         <div class="card">
           <div class="tl">
             ${filtered.map((a) => {
-              const late = a.status === "CONFIRMED" && Date.now() - new Date(a.start).getTime() > 15 * 60000;
+              const lateMins = a.status === "CONFIRMED" ? Math.floor((Date.now() - new Date(a.start).getTime()) / 60000) : 0;
+              const late = a.status === "CONFIRMED" && lateMins > 15;
               const onLeave = a.hasLeaveConflict || leaves.some((l) => l.doctorId === a.doctorId);
               const canEdit = a.status === "PENDING" || a.status === "CONFIRMED";
               return `<div class="row-item" data-appt="${esc(a.id)}">
@@ -89,10 +114,10 @@ export default {
                     <b>${esc(a.patientName)}</b>
                     ${statusTag(a.status)}
                     ${a.isPriority ? '<span class="tag priority">Cấp cứu</span>' : ""}
-                    ${late ? `<span class="tag noshow">Trễ ${Math.floor((Date.now() - new Date(a.start).getTime()) / 60000)} phút</span>` : ""}
+                    ${a.status === "CONFIRMED" ? `<span class="tag noshow ${late ? "" : "hidden"}" data-late-start="${esc(a.start)}">Trễ ${lateMins} phút</span>` : ""}
                     ${onLeave ? '<span class="tag noshow">Trùng ca nghỉ BS</span>' : ""}
                     <div class="spacer"></div>
-                    <span class="small muted">${esc(a.code)}</span>
+                    <span class="small muted mono">${esc(a.code)}</span>
                   </div>
                   <div class="small muted" style="margin-top:4px">
                     ${fmtRange(a.start, a.duration)} · ${esc(a.doctorName || "Chưa chốt bác sĩ")} · Ghế ${esc(a.chairId || "—")} · ${esc(sourceLabel(a.source))} · ${esc(a.phone)}
@@ -112,28 +137,44 @@ export default {
               </div>`;
             }).join("")}
           </div>
-        </div>` : `<div class="empty"><b>Hôm nay chưa có lịch hẹn.</b>Thử bỏ bộ lọc hoặc chọn ngày khác.</div>`}
+        </div>` : `<div class="empty"><b>Không có lịch hẹn phù hợp bộ lọc.</b>Thử bỏ bộ lọc hoặc chọn ngày khác.</div>`}
 
       <div class="help" style="margin-top:10px">${fmtDate(date + "T00:00:00")} · ${filtered.length}/${items.length} lịch · Quy tắc: Đã xác nhận → Đã đến; Không đến → hoàn tác trong cùng ngày (bắt buộc lý do).</div>`;
   },
   mount(root, ctx) {
-    const date = ctx.params.get("date") || todayKey();
-    const doctorId = ctx.params.get("doctorId") || "";
-    const status = ctx.params.get("status") || "";
+    const getFilters = () => ({
+      date: root.querySelector("[data-date]").value || todayKey(),
+      doctorId: root.querySelector("[data-doctor]").value,
+      chairId: root.querySelector("[data-chair]").value,
+      status: root.querySelector("[data-status]").value,
+      conflict: root.querySelector("[data-conflict]").checked ? "1" : "",
+      q: root.querySelector("[data-q]").value.trim(),
+    });
+    const applyFilters = () => ctx.navigate("l3", getFilters());
 
-    root.querySelector("[data-date]").addEventListener("change", (e) => ctx.navigate("l3", { date: e.target.value, doctorId, status }));
-    root.querySelector("[data-doctor]").addEventListener("change", (e) => ctx.navigate("l3", { date, doctorId: e.target.value, status }));
-    root.querySelector("[data-status]").addEventListener("change", (e) => ctx.navigate("l3", { date, doctorId, status: e.target.value }));
+    root.querySelector("[data-date]").addEventListener("change", applyFilters);
+    root.querySelector("[data-doctor]").addEventListener("change", applyFilters);
+    root.querySelector("[data-chair]").addEventListener("change", applyFilters);
+    root.querySelector("[data-status]").addEventListener("change", applyFilters);
+    root.querySelector("[data-conflict]").addEventListener("change", applyFilters);
+    root.querySelector("[data-q]").addEventListener("keydown", (e) => { if (e.key === "Enter") applyFilters(); });
 
     const stop = ticker(() => {
-      // cập nhật nhãn trễ mỗi phút (đơn giản: refresh nhẹ nhãn)
-      root.querySelectorAll("[data-appt]").forEach(() => {});
-    }, 60000);
+      root.querySelectorAll("[data-late-start]").forEach((badge) => {
+        const mins = Math.floor((Date.now() - new Date(badge.dataset.lateStart).getTime()) / 60000);
+        if (mins > 15) {
+          badge.textContent = `Trễ ${mins} phút`;
+          badge.classList.remove("hidden");
+          badge.closest(".appt")?.classList.add("warn");
+        }
+      });
+    }, 30000);
 
     root.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-checkin],[data-noshow],[data-reverse],[data-reschedule],[data-cancel],[data-detail]");
       if (!btn) return;
       const id = btn.dataset.checkin || btn.dataset.noshow || btn.dataset.reverse || btn.dataset.reschedule || btn.dataset.cancel || btn.dataset.detail;
+      const cache = ctx._l3Cache || { items: [], doctors: [], chairs: [] };
 
       if (btn.dataset.checkin) {
         try { await api.checkIn(id); toast("Đã ghi nhận khách đến.", "ok"); ctx.refresh(); }
@@ -182,24 +223,14 @@ export default {
       }
 
       if (btn.dataset.reschedule) {
-        try {
-          const [r, ds, chairs] = await Promise.all([
-            api.staffAppointments({ date }),
-            api.doctors(),
-            api.staffChairs().catch(() => []),
-          ]);
-          const a = (r.items || []).find((x) => x.id === id);
-          if (a) openRescheduleDrawer(a, ds.filter((d) => d.isActive), chairs, ctx);
-        } catch (ex) { toast(ex.message, "err"); }
+        const a = cache.items.find((x) => x.id === id);
+        if (a) openRescheduleDrawer(a, cache.doctors, cache.chairs, ctx);
         return;
       }
 
       if (btn.dataset.detail) {
-        try {
-          const r = await api.staffAppointments({ date });
-          const a = (r.items || []).find((x) => x.id === id);
-          if (a) showDetail(a, ctx);
-        } catch (ex) { toast(ex.message, "err"); }
+        const a = cache.items.find((x) => x.id === id);
+        if (a) showDetail(a, ctx);
       }
     });
 

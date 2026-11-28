@@ -15,6 +15,8 @@ import k4 from "./screens/k4.js";
 import k5 from "./screens/k5.js";
 import k6 from "./screens/k6.js";
 import k7 from "./screens/k7.js";
+import k8 from "./screens/k8.js";
+import k9 from "./screens/k9.js";
 import l1 from "./screens/l1.js";
 import l2 from "./screens/l2.js";
 import l3 from "./screens/l3.js";
@@ -27,13 +29,13 @@ import l6 from "./screens/l6.js";
 import b2 from "./screens/b2.js";
 import q5 from "./screens/q5.js";
 
-const SCREENS = { login, k1, k2, k3, k4, k5, k6, k7, l1, l2, l3, b1, b2, q1, q2, q5, l4, l5, l6 };
+const SCREENS = { login, k1, k2, k3, k4, k5, k6, k7, k8, k9, l1, l2, l3, b1, b2, q1, q2, q5, l4, l5, l6 };
 const ROLE_GUARD = {
   l1: ["RECEPTIONIST", "MANAGER"],
   l2: ["RECEPTIONIST", "MANAGER"],
   l3: ["RECEPTIONIST", "MANAGER"],
   b1: ["DOCTOR", "MANAGER"],
-  b2: ["DOCTOR"],
+  b2: ["DOCTOR", "MANAGER"],
   q1: ["MANAGER"],
   q2: ["MANAGER"],
   q5: ["MANAGER"],

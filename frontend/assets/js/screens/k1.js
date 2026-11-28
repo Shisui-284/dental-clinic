@@ -79,8 +79,9 @@ export default {
       try {
         const res = await api.checkPhone(phone);
         if (res.isBlacklisted) {
-          alertBox.innerHTML = `<div class="banner warn"><div><b>Số điện thoại này cần đặt lịch qua lễ tân.</b>
-            Vui lòng gọi <b>${esc(config.hotline)}</b> để được hỗ trợ.</div></div>`;
+          alertBox.innerHTML = `<div class="banner warn"><div><b>Số điện thoại này hiện bị hạn chế tự đặt lịch mới.</b>
+            Vui lòng gọi <b>${esc(config.hotline)}</b> để lễ tân hỗ trợ đặt lịch hộ.
+            <div style="margin-top:8px"><a class="btn sm" href="#/k7?phone=${encodeURIComponent(phone)}">Xem / quản lý lịch hẹn cũ của tôi</a></div></div></div>`;
           btn.disabled = false;
           btn.textContent = "Tiếp tục";
           return;

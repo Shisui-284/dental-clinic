@@ -136,7 +136,8 @@ function serviceIdsOf(ids) {
 function staffSourceOf(source) {
   if (source === "WALK_IN") return "WALK_IN";
   if (source === "SOCIAL") return "SOCIAL";
-  return "PHONE"; // RECEPTION / EMERGENCY / FOLLOW_UP đều là lịch đặt qua lễ tân
+  if (source === "FOLLOW_UP") return "FOLLOW_UP";
+  return "PHONE"; // RECEPTION / EMERGENCY đặt qua quầy/điện thoại
 }
 
 /* ---------- CSKH (8.1): chuẩn hóa DTO care/* ---------- */
@@ -313,6 +314,8 @@ function mapCareReport(r) {
     alertFeedbackCount: Number(v.alertFeedbackCount) || 0,
     complaintsByStatus: v.complaintsByStatus || {},
     overdueTasks: list(v.overdueTasks).map(mapCareTask),
+    appointmentsByStatus: v.appointmentsByStatus || {},
+    noShowCount: Number(v.noShowCount) || 0,
   };
 }
 
@@ -343,6 +346,8 @@ function mapCustomerOverview(o) {
     recentTasks: list(v.recentTasks).map(mapCareTask),
     recentNotifications: list(v.recentNotifications).map(mapNotificationLog),
     recentFeedback: list(v.recentFeedback).map(mapFeedback),
+    reputationTier: v.reputationTier || "NORMAL",
+    reputationLabel: v.reputationLabel || "Bình thường",
   };
 }
 
@@ -394,8 +399,8 @@ export const live = {
     }
   },
 
-  async requestOtp(phone) {
-    const r = await post("/api/v1/auth/otp/request", { phone, purpose: "BOOKING" });
+  async requestOtp(phone, purpose = "BOOKING") {
+    const r = await post("/api/v1/auth/otp/request", { phone, purpose: purpose || "BOOKING" });
     return {
       sent: true,
       expiresIn: (Number(r.expireMinutes) || 5) * 60,
@@ -406,18 +411,23 @@ export const live = {
   },
 
   async verifyOtp(payload) {
+    const purpose = payload.purpose || "BOOKING";
     const r = await post("/api/v1/auth/otp/verify", {
       phone: payload.phone,
       otp: payload.code,
-      purpose: "BOOKING",
-      consent: {
-        accepted: !!payload.consent,
-        policyVersion: "v1.0-2026",
-        channel: "WEB_PORTAL",
-        consentedBy: payload.phone,
-        relation: payload.patient?.relation || "SELF",
-        isGuardian: !!payload.patient?.isGuardian,
-      },
+      purpose,
+      ...(purpose === "BOOKING" || payload.consent
+        ? {
+            consent: {
+              accepted: !!payload.consent,
+              policyVersion: "v1.0-2026",
+              channel: "WEB_PORTAL",
+              consentedBy: payload.phone,
+              relation: payload.patient?.relation || "SELF",
+              isGuardian: !!payload.patient?.isGuardian,
+            },
+          }
+        : {}),
     });
     return {
       token: r.accessToken,
@@ -425,6 +435,7 @@ export const live = {
         id: str(r.customerId),
         phone: r.phone || payload.phone,
         name: payload.patient?.fullName || r.fullName || null,
+        isBlacklisted: !!r.isBlacklisted,
       },
     };
   },
@@ -485,7 +496,8 @@ export const live = {
   },
 
   async cancel(id, reason) {
-    const r = await patch(`/api/v1/customer/appointments/${id}/cancel`, { cancelReason: reason });
+    const body = reason && String(reason).trim() ? { cancelReason: String(reason).trim() } : {};
+    const r = await patch(`/api/v1/customer/appointments/${id}/cancel`, body);
     return mapAppointment(r);
   },
 
@@ -495,6 +507,8 @@ export const live = {
       ...(params.date ? { date: params.date } : {}),
       ...(params.status ? { status: params.status } : {}),
       ...(num(params.doctorId) !== undefined ? { doctorId: num(params.doctorId) } : {}),
+      ...(num(params.chairId) !== undefined ? { chairId: num(params.chairId) } : {}),
+      ...(params.onlyLeaveConflict ? { onlyLeaveConflict: true } : {}),
     });
     return { items: list(data).map(mapAppointment) };
   },
@@ -588,7 +602,7 @@ export const live = {
   },
 
   async doctorSchedules(params = {}) {
-    const staffId = num(params.staffId) !== undefined ? num(params.staffId) : num(session?.staff?.id);
+    const staffId = num(params.staffId);
     const data = await get("/api/v1/staff/schedules", {
       ...(staffId !== undefined ? { staffId } : {}),
       ...(params.fromDate ? { fromDate: params.fromDate } : {}),
@@ -839,5 +853,73 @@ export const live = {
 
   async unhideComplaint(complaintId, reason) {
     return patch(`/api/v1/manager/care/complaints/${complaintId}/unhide`, { reason });
+  },
+
+  /* ---------- 8.1 bổ sung: Hồ sơ Bệnh nhân 360, K8, K9, UC-14 B2, CSV & Audit Log ---------- */
+  async staffPatients(params = {}) {
+    const data = await get("/api/v1/staff/patients", {
+      ...(params.q ? { q: params.q } : {}),
+      page: Number(params.page) || 0,
+      size: Number(params.size) || 20,
+    });
+    return mapPage(data, (p) => ({ ...p, patientId: id(p.patientId), customerId: id(p.customerId) }));
+  },
+
+  async patient360(patientId) {
+    const p = await get(`/api/v1/staff/patients/${patientId}/360`);
+    return { ...p, patientId: id(p.patientId), customerId: id(p.customerId) };
+  },
+
+  async createPatient(payload) {
+    return post("/api/v1/staff/patients", payload);
+  },
+
+  async updatePatient(patientId, payload) {
+    return put(`/api/v1/staff/patients/${patientId}`, payload);
+  },
+
+  async customerPatients() {
+    return list(await get("/api/v1/customer/patients"));
+  },
+
+  async submitCustomerFeedback(appointmentId, payload) {
+    return post(`/api/v1/customer/appointments/${appointmentId}/feedback`, payload);
+  },
+
+  async publicFeedbackInfo(token) {
+    return get(`/api/v1/public/feedback/${encodeURIComponent(token)}`);
+  },
+
+  async submitPublicFeedback(token, payload) {
+    return post(`/api/v1/public/feedback/${encodeURIComponent(token)}`, payload);
+  },
+
+  async doctorExamContext(appointmentId) {
+    return get(`/api/v1/doctor/appointments/${appointmentId}/exam-context`);
+  },
+
+  async doctorCompleteTreatment(appointmentId, payload) {
+    return post(`/api/v1/doctor/appointments/${appointmentId}/complete-treatment`, payload);
+  },
+
+  async managerReportCsv(params = {}) {
+    return get("/api/v1/manager/care/reports/export.csv", {
+      ...(params.from ? { from: params.from } : {}),
+      ...(params.to ? { to: params.to } : {}),
+    });
+  },
+
+  async managerAuditLogs(params = {}) {
+    const data = await get("/api/v1/manager/audit-logs", {
+      ...(params.actorType ? { actorType: params.actorType } : {}),
+      ...(params.actionType ? { actionType: params.actionType } : {}),
+      ...(params.targetEntity ? { targetEntity: params.targetEntity } : {}),
+      ...(params.targetId ? { targetId: params.targetId } : {}),
+      ...(params.from ? { from: params.from } : {}),
+      ...(params.to ? { to: params.to } : {}),
+      page: Number(params.page) || 0,
+      size: Number(params.size) || 20,
+    });
+    return mapPage(data, (a) => ({ ...a, logId: id(a.logId) }));
   },
 };

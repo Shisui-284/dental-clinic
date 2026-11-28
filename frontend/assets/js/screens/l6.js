@@ -28,6 +28,8 @@ export default {
   staff: true,
   async render(ctx) {
     const tab = ctx.params.get("tab") === "complaints" ? "complaints" : "feedback";
+    const alertOnly = ctx.params.get("alert") === "1";
+    const cstatus = ctx.params.get("cstatus") || "";
     const manager = hasStaffRole("MANAGER");
     const fpage = Math.max(0, Number(ctx.params.get("fpage")) || 0);
     const cpage = Math.max(0, Number(ctx.params.get("cpage")) || 0);
@@ -40,8 +42,8 @@ export default {
     try {
       const [d, f, c] = await Promise.all([
         api.careDashboard(),
-        api.careFeedback({ includeHidden: manager, page: fpage, size }),
-        api.careComplaints({ includeHidden: manager, page: cpage, size }),
+        api.careFeedback({ alertOnly, includeHidden: manager, page: fpage, size }),
+        api.careComplaints({ ...(cstatus ? { status: cstatus } : {}), includeHidden: manager, page: cpage, size }),
       ]);
       dashboard = d;
       feedback = f;
@@ -75,9 +77,18 @@ export default {
         <div class="small">Điểm trung bình <b>${report.averageRating != null ? report.averageRating.toFixed(2) : "—"}</b> · Phản hồi <b>${report.feedbackCount}</b> · Cảnh báo <b>${report.alertFeedbackCount}</b> · Việc quá hạn <b>${report.overdueOpenTasks}</b> · Tỷ lệ gửi tin thành công <b>${report.notificationSuccessRate != null ? Math.round(report.notificationSuccessRate * 100) + "%" : "—"}</b></div>
       </div>` : ""}
 
-      <div class="row" style="gap:8px;margin-bottom:12px">
+      <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <a class="btn sm ${tab === "feedback" ? "primary" : ""}" href="#/l6?tab=feedback">Phản hồi (${feedback.total})</a>
         <a class="btn sm ${tab === "complaints" ? "primary" : ""}" href="#/l6?tab=complaints">Khiếu nại (${complaints.total})</a>
+        <div class="spacer"></div>
+        ${tab === "feedback"
+          ? `<label class="check small" style="margin:0"><input type="checkbox" data-filter-alert ${alertOnly ? "checked" : ""}> Chỉ xem cảnh báo đỏ</label>`
+          : `<label class="row small">Trạng thái
+              <select data-filter-cstatus style="width:165px;height:34px">
+                <option value="">Tất cả</option>
+                ${Object.entries(COMPLAINT_STATUS).map(([k, v]) => `<option value="${k}" ${cstatus === k ? "selected" : ""}>${esc(v.label)}</option>`).join("")}
+              </select>
+            </label>`}
       </div>
 
       ${tab === "feedback" ? feedbackTable(feedback, manager, size) : complaintsTable(complaints, manager, size)}`;
@@ -87,6 +98,12 @@ export default {
     root.querySelector("[data-new-complaint]").onclick = () => openCreateComplaint(ctx);
 
     const tab = ctx.params.get("tab") === "complaints" ? "complaints" : "feedback";
+    root.querySelector("[data-filter-alert]")?.addEventListener("change", (e) => {
+      ctx.navigate("l6", { tab: "feedback", ...(e.target.checked ? { alert: "1" } : {}) });
+    });
+    root.querySelector("[data-filter-cstatus]")?.addEventListener("change", (e) => {
+      ctx.navigate("l6", { tab: "complaints", ...(e.target.value ? { cstatus: e.target.value } : {}) });
+    });
     root.querySelectorAll("[data-page]").forEach((b) => {
       const key = tab === "feedback" ? "fpage" : "cpage";
       const cur = Math.max(0, Number(ctx.params.get(key)) || 0);
@@ -213,6 +230,12 @@ function askText(title, label, placeholder) {
 
 function openComplaint(c, manager, ctx) {
   const st = COMPLAINT_STATUS[c.status] || { label: c.status, tag: "" };
+  const allowedNext = {
+    OPEN: ["IN_PROGRESS"],
+    IN_PROGRESS: ["WAITING_RESPONSE", "CLOSED"],
+    WAITING_RESPONSE: ["IN_PROGRESS", "CLOSED"],
+    CLOSED: [],
+  }[c.status] || [];
   const d = drawer({
     title: `Khiếu nại #${c.complaintId}`,
     sub: `${esc(c.patientName || "")} · ${esc(c.phone || "")}`,
@@ -226,17 +249,20 @@ function openComplaint(c, manager, ctx) {
         <dt>Biện pháp</dt><dd>${esc(c.actionTaken || "—")}</dd>
         <dt>Kết quả</dt><dd>${esc(c.result || "—")}</dd>
       </dl>
-      <hr class="sep">
-      <label class="field"><span class="lbl">Chuyển trạng thái</span>
-        <select data-next>
-          ${Object.entries(COMPLAINT_STATUS).map(([k, v]) => `<option value="${k}" ${c.status === k ? "selected" : ""}>${esc(v.label)}</option>`).join("")}
-        </select>
-      </label>
-      <label class="field"><span class="lbl">Biện pháp đã thực hiện</span><textarea data-action placeholder="VD: Gọi xin lỗi, đổi bác sĩ..."></textarea></label>
-      <label class="field"><span class="lbl">Kết quả</span><textarea data-result placeholder="VD: Khách đồng ý và hài lòng."></textarea></label>`,
+      ${allowedNext.length ? `
+        <hr class="sep">
+        <label class="field"><span class="lbl">Chuyển sang trạng thái</span>
+          <select data-next>
+            ${allowedNext.map((k) => `<option value="${k}">${esc(COMPLAINT_STATUS[k].label)}</option>`).join("")}
+          </select>
+          <div class="help">Vòng đời chuẩn: Mở → Đang xử lý → Chờ phản hồi / Đóng (không đóng tắt từ Mở).</div>
+        </label>
+        <label class="field"><span class="lbl">Biện pháp đã thực hiện</span><textarea data-action placeholder="VD: Gọi xin lỗi, đổi bác sĩ...">${esc(c.actionTaken || "")}</textarea></label>
+        <label class="field"><span class="lbl">Kết quả</span><textarea data-result placeholder="VD: Khách đồng ý và hài lòng.">${esc(c.result || "")}</textarea></label>`
+        : `<div class="banner info small" style="margin-top:12px">Khiếu nại này đã đóng.</div>`}`,
     footer: `<button class="btn" data-dismiss>Đóng</button><div class="spacer"></div>
       ${manager ? `<button class="btn" data-toggle-hide>${c.hidden ? "Hiển thị lại" : "Ẩn khiếu nại"}</button>` : ""}
-      <button class="btn primary" data-save>Cập nhật</button>`,
+      ${allowedNext.length ? `<button class="btn primary" data-save>Cập nhật</button>` : ""}`,
   });
 
   d.root.querySelector("[data-dismiss]").onclick = () => d.close();
@@ -253,7 +279,8 @@ function openComplaint(c, manager, ctx) {
     } catch (ex) { toast(ex.message, "err"); }
   };
 
-  d.root.querySelector("[data-save]").onclick = async () => {
+  const saveBtn = d.root.querySelector("[data-save]");
+  if (saveBtn) saveBtn.onclick = async () => {
     const status = d.root.querySelector("[data-next]").value;
     const actionTaken = d.root.querySelector("[data-action]").value.trim();
     const result = d.root.querySelector("[data-result]").value.trim();

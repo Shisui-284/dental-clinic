@@ -32,6 +32,7 @@ C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\ca
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\notification\OutboundMessage.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\notification\SendResult.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\notification\SmsProperties.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\notification\TransactionalNotificationService.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\notification\ZaloProperties.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\notification\ZaloZnsSender.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\OptOutService.java
@@ -77,6 +78,10 @@ C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\en
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\entity\RolePermission.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\entity\ServiceEntity.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\entity\StaffAccount.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\patient\MedicalHistoryCryptoService.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\patient\PatientDtos.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\patient\PatientMedicalController.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\patient\PatientMedicalService.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\AppointmentRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\AppointmentServiceRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\CareTaskRepository.java

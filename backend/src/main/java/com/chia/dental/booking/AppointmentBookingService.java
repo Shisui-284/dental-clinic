@@ -1,6 +1,9 @@
 package com.chia.dental.booking;
 
+import com.chia.dental.blacklist.BlacklistService;
 import com.chia.dental.booking.AppointmentDtos.*;
+import com.chia.dental.care.notification.TransactionalNotificationService;
+import com.chia.dental.care.task.CareTriggerService;
 import com.chia.dental.common.audit.AuditLogService;
 import com.chia.dental.common.config.ClinicConfigService;
 import com.chia.dental.common.exception.BusinessException;
@@ -40,6 +43,9 @@ public class AppointmentBookingService {
     private final ClinicConfigService clinicConfigService;
     private final AuditLogService auditLogService;
     private final IcsCalendarService icsCalendarService;
+    private final TransactionalNotificationService notificationService;
+    private final BlacklistService blacklistService;
+    private final CareTriggerService careTriggerService;
 
     // =========================================================================
     // 1. CỔNG KHÁCH HÀNG (MÀN K5, K6, K7)
@@ -134,6 +140,9 @@ public class AppointmentBookingService {
         auditLogService.logCustomer(customer.getCustomerId(), "APPOINTMENT_CREATE", "appointment",
                 appointment.getAppointmentId(), null, auditNew);
 
+        String apptCode = formatAppointmentCode(appointment);
+        careTriggerService.closeOpenRecallsOnNewBooking(patient.getPatientId(), apptCode);
+
         return toResponse(appointment, savedServices, false, false, null);
     }
 
@@ -176,8 +185,9 @@ public class AppointmentBookingService {
         OffsetDateTime newEnd = newStart.plusMinutes(appt.getDuration());
         validateWithinClinicHours(newStart, newEnd);
 
+        OffsetDateTime oldDateTime = appt.getDateTime();
         Map<String, Object> oldSnapshot = Map.of(
-                "dateTime", appt.getDateTime().toString(),
+                "dateTime", oldDateTime.toString(),
                 "staffId", appt.getStaff().getStaffId(),
                 "chairId", appt.getChair().getChairId(),
                 "status", appt.getStatus()
@@ -218,6 +228,8 @@ public class AppointmentBookingService {
         auditLogService.logCustomer(principal.getId(), "APPOINTMENT_RESCHEDULE", "appointment",
                 appt.getAppointmentId(), oldSnapshot, newSnapshot);
 
+        notificationService.sendAppointmentRescheduled(appt, formatAppointmentCode(appt), oldDateTime);
+
         return toResponse(appt, appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId()), false, false, null);
     }
 
@@ -225,7 +237,7 @@ public class AppointmentBookingService {
     public AppointmentResponse cancelCustomerAppointment(
             Long appointmentId,
             UserPrincipal principal,
-            CancelAppointmentRequest req) {
+            CustomerCancelAppointmentRequest req) {
 
         OffsetDateTime now = OffsetDateTime.now(CLINIC_ZONE);
         Appointment appt = appointmentRepository.findByIdWithDetails(appointmentId)
@@ -241,11 +253,15 @@ public class AppointmentBookingService {
 
         validateCustomerChangeWindow(appt.getDateTime(), now, "hủy lịch");
 
+        String reason = (req != null && req.getCancelReason() != null && !req.getCancelReason().isBlank())
+                ? req.getCancelReason().trim()
+                : "Khách hàng tự hủy lịch";
+
         String oldStatus = appt.getStatus();
         appt.setStatus("CANCELLED");
         appt.setCancelledByType("CUSTOMER");
         appt.setCancelledBy(null);
-        appt.setCancelReason(req.getCancelReason().trim());
+        appt.setCancelReason(reason);
         appt = appointmentRepository.saveAndFlush(appt);
 
         auditLogService.logCustomer(
@@ -256,6 +272,8 @@ public class AppointmentBookingService {
                 Map.of("status", oldStatus),
                 Map.of("status", "CANCELLED", "cancelledByType", "CUSTOMER", "cancelReason", appt.getCancelReason())
         );
+
+        notificationService.sendAppointmentCancelled(appt, formatAppointmentCode(appt), appt.getCancelReason());
 
         return toResponse(appt, appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId()), false, false, null);
     }
@@ -333,6 +351,8 @@ public class AppointmentBookingService {
                 .orElseThrow(() -> new BusinessException("STAFF_NOT_FOUND", "Không tìm thấy thông tin nhân sự.", HttpStatus.NOT_FOUND));
 
         boolean isWalkIn = "WALK_IN".equals(req.getSource());
+        boolean isFollowUp = "FOLLOW_UP".equals(req.getSource());
+        String dbSource = isFollowUp ? "PHONE" : req.getSource(); // ck_appt_source chỉ nhận ONLINE|PHONE|SOCIAL|WALK_IN
         boolean isPriority = Boolean.TRUE.equals(req.getIsPriority());
 
         boolean hasOfficialServices = req.getServiceIds() != null && !req.getServiceIds().isEmpty();
@@ -354,6 +374,28 @@ public class AppointmentBookingService {
         ResolvedPatient resolvedPatient = resolveStaffPatientProfile(customer, req);
         PatientProfile patient = resolvedPatient.patient();
         boolean isNewPatient = resolvedPatient.isNewPatient();
+
+        // Ghi nhận đồng ý xử lý dữ liệu cá nhân qua điện thoại/trực tiếp cho khách hoặc hồ sơ mới (UC-DL-04)
+        if (!Boolean.FALSE.equals(req.getConsentAccepted()) && (customer.getFirstConsentAt() == null || isNewPatient)) {
+            if (customer.getFirstConsentAt() == null) {
+                customer.setFirstConsentAt(now);
+                customer = customerRepository.save(customer);
+            }
+            String relation = req.getPatientInfo() != null ? req.getPatientInfo().getRelation() : null;
+            boolean isGuardian = req.getPatientInfo() != null && Boolean.TRUE.equals(req.getPatientInfo().getIsGuardian());
+            consentRepository.save(Consent.builder()
+                    .phone(customer.getPhone())
+                    .customer(customer)
+                    .consentTime(now)
+                    .channel(dbSource)
+                    .action("GIVEN")
+                    .policyVersion("v1.0-2026")
+                    .consentedBy(patient.getFullName())
+                    .forPatient(patient)
+                    .relation(relation != null ? relation : "SELF")
+                    .isGuardian(isGuardian)
+                    .build());
+        }
 
         List<ServiceEntity> services = List.of();
         int serviceDuration = 0;
@@ -391,6 +433,9 @@ public class AppointmentBookingService {
 
         String targetStatus = isWalkIn ? "CHECKED_IN" : "CONFIRMED";
         String noteText = req.getNote();
+        if (isFollowUp && (noteText == null || !noteText.contains("[Tái khám]"))) {
+            noteText = (noteText == null || noteText.isBlank()) ? "[Tái khám]" : "[Tái khám] " + noteText.trim();
+        }
         if (hasTempService && req.getTemporaryService().getDescription() != null && !req.getTemporaryService().getDescription().isBlank()) {
             String tempDesc = "[Dịch vụ tạm: " + req.getTemporaryService().getDescription().trim() + "]";
             noteText = (noteText == null || noteText.isBlank()) ? tempDesc : noteText + " " + tempDesc;
@@ -406,7 +451,7 @@ public class AppointmentBookingService {
                 .dateTime(slotStart)
                 .duration(totalDuration)
                 .status(targetStatus)
-                .source(req.getSource())
+                .source(dbSource)
                 .bookedByPhone(customer.getPhone())
                 .holdUntil(null)
                 .actualArrivalAt(isWalkIn ? now : null)
@@ -443,6 +488,9 @@ public class AppointmentBookingService {
         Map<String, Object> auditNew = new LinkedHashMap<>();
         auditNew.put("status", appointment.getStatus());
         auditNew.put("source", appointment.getSource());
+        if (isFollowUp) {
+            auditNew.put("appointmentType", "FOLLOW_UP");
+        }
         auditNew.put("isPriority", appointment.getIsPriority());
         auditNew.put("dateTime", appointment.getDateTime().toString());
         auditNew.put("staffId", assignment.doctor().getStaffId());
@@ -450,6 +498,13 @@ public class AppointmentBookingService {
         auditNew.put("hasTemporaryService", hasTempService);
         auditLogService.logStaff(creator.getStaffId(), "APPOINTMENT_CREATE_STAFF", "appointment",
                 appointment.getAppointmentId(), null, auditNew);
+
+        String staffApptCode = formatAppointmentCode(appointment);
+        careTriggerService.closeOpenRecallsOnNewBooking(patient.getPatientId(), staffApptCode);
+
+        if (!isWalkIn) {
+            notificationService.sendAppointmentConfirmed(appointment, staffApptCode, savedServices);
+        }
 
         return toResponse(appointment, savedServices, true, false, customer.getIsBlacklisted());
     }
@@ -471,6 +526,7 @@ public class AppointmentBookingService {
 
         OffsetDateTime now = OffsetDateTime.now(CLINIC_ZONE);
         if (appt.getHoldUntil() != null && appt.getHoldUntil().isBefore(now)) {
+            String oldHold = appt.getHoldUntil().toString();
             appt.setStatus("CANCELLED");
             appt.setCancelledByType("SYSTEM");
             appt.setCancelledBy(null);
@@ -481,9 +537,11 @@ public class AppointmentBookingService {
                     "APPOINTMENT_AUTO_CANCEL",
                     "appointment",
                     appt.getAppointmentId(),
-                    Map.of("status", "PENDING", "holdUntil", appt.getHoldUntil().toString()),
+                    Map.of("status", "PENDING", "holdUntil", oldHold),
                     Map.of("status", "CANCELLED", "cancelledByType", "SYSTEM", "cancelReason", "Hết hạn giữ chỗ")
             );
+
+            notificationService.sendAppointmentCancelled(appt, formatAppointmentCode(appt), "Hết hạn giữ chỗ");
 
             throw new BusinessException("APPT_HOLD_EXPIRED",
                     "Lịch chờ xác nhận đã quá hạn giữ chỗ (hold_until), hệ thống đã tự động chuyển sang CANCELLED.",
@@ -525,6 +583,7 @@ public class AppointmentBookingService {
         );
 
         List<AppointmentServiceEntity> services = appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId());
+        notificationService.sendAppointmentConfirmed(appt, formatAppointmentCode(appt), services);
         return toResponse(appt, services, true, false, null);
     }
 
@@ -542,11 +601,12 @@ public class AppointmentBookingService {
                     HttpStatus.BAD_REQUEST);
         }
 
+        OffsetDateTime oldDateTime = appt.getDateTime();
         OffsetDateTime newStart = req.getDateTime();
         OffsetDateTime newEnd = newStart.plusMinutes(appt.getDuration());
 
         Map<String, Object> oldSnapshot = Map.of(
-                "dateTime", appt.getDateTime().toString(),
+                "dateTime", oldDateTime.toString(),
                 "staffId", appt.getStaff().getStaffId(),
                 "chairId", appt.getChair().getChairId(),
                 "status", appt.getStatus()
@@ -576,6 +636,8 @@ public class AppointmentBookingService {
         );
         auditLogService.logStaff(principal.getId(), "APPOINTMENT_RESCHEDULE", "appointment",
                 appt.getAppointmentId(), oldSnapshot, newSnapshot);
+
+        notificationService.sendAppointmentRescheduled(appt, formatAppointmentCode(appt), oldDateTime);
 
         boolean hasConflict = leaveConflictService.findConflictingAppointmentIds().contains(appt.getAppointmentId());
         return toResponse(appt, appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId()), true, hasConflict, null);
@@ -617,8 +679,10 @@ public class AppointmentBookingService {
         Appointment appt = appointmentRepository.findByIdWithDetails(appointmentId)
                 .orElseThrow(() -> new BusinessException("APPT_NOT_FOUND", "Không tìm thấy lịch hẹn #" + appointmentId, HttpStatus.NOT_FOUND));
 
-        if ("COMPLETED".equals(appt.getStatus()) || "CANCELLED".equals(appt.getStatus())) {
-            throw new BusinessException("INVALID_STATUS_TRANSITION", "Không thể hủy lịch ở trạng thái " + appt.getStatus(), HttpStatus.BAD_REQUEST);
+        if (!"PENDING".equals(appt.getStatus()) && !"CONFIRMED".equals(appt.getStatus())) {
+            throw new BusinessException("INVALID_STATUS_TRANSITION",
+                    "Chỉ có thể hủy lịch đang ở trạng thái PENDING hoặc CONFIRMED (hiện tại: " + appt.getStatus() + ").",
+                    HttpStatus.BAD_REQUEST);
         }
 
         StaffAccount staff = staffAccountRepository.findById(principal.getId())
@@ -639,6 +703,8 @@ public class AppointmentBookingService {
                 Map.of("status", oldStatus),
                 Map.of("status", "CANCELLED", "cancelledByType", "STAFF", "cancelReason", appt.getCancelReason())
         );
+
+        notificationService.sendAppointmentCancelled(appt, formatAppointmentCode(appt), appt.getCancelReason());
 
         return toResponse(appt, appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId()), true, false, null);
     }
@@ -678,7 +744,7 @@ public class AppointmentBookingService {
                 .build());
 
         Long customerId = appt.getPatient().getCustomer().getCustomerId();
-        Boolean latestBlacklisted = customerRepository.findLatestBlacklistedStatus(customerId);
+        boolean latestBlacklisted = blacklistService.refreshBlacklistRespectingUnlock(customerId);
 
         auditLogService.logStaff(
                 principal.getId(),
@@ -686,7 +752,7 @@ public class AppointmentBookingService {
                 "appointment",
                 appt.getAppointmentId(),
                 Map.of("status", "CONFIRMED"),
-                Map.of("status", "NO_SHOW", "customerBlacklisted", Boolean.TRUE.equals(latestBlacklisted))
+                Map.of("status", "NO_SHOW", "customerBlacklisted", latestBlacklisted)
         );
 
         return toResponse(appt, appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId()), true, false, latestBlacklisted);
@@ -739,7 +805,7 @@ public class AppointmentBookingService {
         appt = appointmentRepository.saveAndFlush(appt);
 
         Long customerId = appt.getPatient().getCustomer().getCustomerId();
-        Boolean latestBlacklisted = customerRepository.findLatestBlacklistedStatus(customerId);
+        boolean latestBlacklisted = blacklistService.refreshBlacklistRespectingUnlock(customerId);
 
         auditLogService.logStaff(
                 principal.getId(),
@@ -748,7 +814,7 @@ public class AppointmentBookingService {
                 appt.getAppointmentId(),
                 Map.of("status", "NO_SHOW"),
                 Map.of("status", "CHECKED_IN", "reversedReason", event.getReversedReason(),
-                        "customerBlacklisted", Boolean.TRUE.equals(latestBlacklisted))
+                        "customerBlacklisted", latestBlacklisted)
         );
 
         return toResponse(appt, appointmentServiceRepository.findByAppointmentId(appt.getAppointmentId()), true, false, latestBlacklisted);

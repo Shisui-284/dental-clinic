@@ -10,7 +10,7 @@ const DEFAULTS = {
   mode: "mock",
   apiBase: "http://localhost:8080",
   clinicName: "Phòng khám nha khoa CHIA",
-  hotline: "1900-6868",
+  hotline: "1900 1234",
 };
 
 function read() {

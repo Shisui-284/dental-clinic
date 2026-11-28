@@ -89,6 +89,7 @@ export default {
                       </div>
                       <div class="small" style="margin-top:4px">${a.services.map((s) => esc(s.name)).join(" · ")}</div>
                       ${a.note ? `<div class="small muted" style="margin-top:4px">Ghi chú: ${esc(a.note)}</div>` : ""}
+                      ${a.status === "CHECKED_IN" ? `<div class="row" style="margin-top:8px"><a class="btn sm primary" href="#/b2?exam=${esc(a.id)}">Khám & Hoàn tất (B2)</a></div>` : ""}
                     </div>
                   </div>`).join("")}
               </div>` : `<div class="empty"><b>Chưa có lịch hẹn nào</b>${date ? "Thử chọn ngày khác hoặc bấm Tất cả lịch." : "Bạn chưa có lịch hẹn được phân công."}</div>`}

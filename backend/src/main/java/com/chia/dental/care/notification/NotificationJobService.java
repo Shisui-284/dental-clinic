@@ -186,6 +186,15 @@ public class NotificationJobService {
             List<String> st = jdbc.queryForList("SELECT status FROM care_task WHERE task_id = ?", String.class, job.careTaskId());
             if (st.isEmpty()) return Optional.of("TASK_NOT_FOUND");
             if (CareConstants.TASK_CLOSED.equals(st.get(0))) return Optional.of("TASK_CLOSED");
+            if (type == NotificationType.RECALL && job.patientId() != null) {
+                Integer upcomingCount = jdbc.queryForObject("""
+                    SELECT count(*) FROM appointment
+                     WHERE patient_id = ? AND status IN ('PENDING','CONFIRMED','CHECKED_IN') AND date_time > now()
+                    """, Integer.class, job.patientId());
+                if (upcomingCount != null && upcomingCount > 0) {
+                    return Optional.of("PATIENT_ALREADY_BOOKED");
+                }
+            }
         }
         return Optional.empty();
     }

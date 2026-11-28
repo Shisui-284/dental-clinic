@@ -21,18 +21,18 @@ export default {
           </div>
           <p class="muted small">Hồ sơ sẽ được đối chiếu sau khi xác thực OTP. Chưa hiển thị thông tin hồ sơ trước OTP.</p>
 
-          <div class="grid-2" style="margin:16px 0 18px">
-            <label class="doc-card ${self ? "on" : ""}" data-pick="self">
-              <input type="radio" name="who" value="self" ${self ? "checked" : ""} style="accent-color:var(--teal)">
-              <div><div style="font-weight:650">Đặt cho bản thân</div><div class="small muted">Dùng số điện thoại đang đặt lịch</div></div>
-            </label>
-            <label class="doc-card ${!self ? "on" : ""}" data-pick="other">
-              <input type="radio" name="who" value="other" ${!self ? "checked" : ""} style="accent-color:var(--teal)">
-              <div><div style="font-weight:650">Đặt cho người thân</div><div class="small muted">Con, bố/mẹ hoặc người giám hộ</div></div>
-            </label>
-          </div>
-
           <form data-form>
+            <div class="grid-2" style="margin:16px 0 18px">
+              <label class="doc-card ${self ? "on" : ""}" data-pick="self">
+                <input type="radio" name="who" value="self" ${self ? "checked" : ""} style="accent-color:var(--teal)">
+                <div><div style="font-weight:650">Đặt cho bản thân</div><div class="small muted">Dùng số điện thoại đang đặt lịch</div></div>
+              </label>
+              <label class="doc-card ${!self ? "on" : ""}" data-pick="other">
+                <input type="radio" name="who" value="other" ${!self ? "checked" : ""} style="accent-color:var(--teal)">
+                <div><div style="font-weight:650">Đặt cho người thân</div><div class="small muted">Con, bố/mẹ hoặc người giám hộ</div></div>
+              </label>
+            </div>
+
             <div class="grid-2">
               <label class="field"><span class="lbl">Họ và tên người khám <span class="req">*</span></span>
                 <input type="text" name="fullName" maxlength="100" value="${esc(p.fullName || "")}" placeholder="VD: Nguyễn Văn A">
@@ -83,9 +83,10 @@ export default {
     const errBox = root.querySelector("[data-err]");
     const cards = root.querySelectorAll("[data-pick]");
 
-    root.querySelectorAll('input[name="who"]').forEach((r) => {
+    form.querySelectorAll('input[name="who"]').forEach((r) => {
       r.addEventListener("change", () => {
-        const isSelf = form.querySelector('input[name="who"]:checked').value === "self";
+        const checked = form.querySelector('input[name="who"]:checked');
+        const isSelf = !checked || checked.value === "self";
         rel.classList.toggle("hidden", isSelf);
         cards.forEach((c) => c.classList.toggle("on", c.dataset.pick === (isSelf ? "self" : "other")));
       });
@@ -97,11 +98,15 @@ export default {
       const fd = new FormData(form);
       const fullName = String(fd.get("fullName") || "").trim();
       const birthYear = Number(fd.get("birthYear"));
-      const who = fd.get("who");
+      const who = String(fd.get("who") || "self");
+      const isGuardian = !!fd.get("isGuardian");
       const year = new Date().getFullYear();
       const errs = [];
       if (fullName.length < 2) errs.push("Họ tên phải có ít nhất 2 ký tự.");
       if (!birthYear || birthYear < 1900 || birthYear > year) errs.push("Năm sinh không hợp lệ.");
+      if (who === "other" && birthYear && year - birthYear < 18 && !isGuardian) {
+        errs.push("Người khám dưới 18 tuổi cần tích xác nhận bạn là người giám hộ hợp pháp.");
+      }
       if (errs.length) {
         errBox.innerHTML = `<div class="banner danger">${errs.map(esc).join("<br>")}</div>`;
         return;
@@ -111,7 +116,7 @@ export default {
           fullName,
           birthYear,
           relation: who === "self" ? null : String(fd.get("relation") || "Khác"),
-          isGuardian: !!fd.get("isGuardian"),
+          isGuardian: who === "self" ? false : isGuardian,
           note: String(fd.get("note") || "").trim(),
         },
       });

@@ -25,7 +25,10 @@ Gửi tin: kiểm tra còn phù hợp (lịch còn Đã xác nhận, đúng gi�
 **Bác sĩ** — `/api/v1/doctor/care`: `GET medical-support-tasks`, `PATCH tasks/{id}/medical-response`. Bác sĩ cũng gọi được `GET /staff/care/feedback` và `/complaints` nhưng chỉ thấy ca mình khám (SĐT bị ẩn).
 **Quản lý** — `/api/v1/manager/care`: `GET reports/summary`, `PATCH feedback/{id}/hide|unhide`, `PATCH complaints/{id}/hide|unhide` (chỉ vai trò MANAGER dù URL `/manager/**` mở cho lễ tân).
 **Công khai (K9)** — `GET|POST /api/v1/public/feedback/{token}`.
-**Hoàn tất khám tối thiểu (UC-14)** — `PATCH /api/v1/doctor/appointments/{id}/complete` (bác sĩ phụ trách, lịch phải Đã đến).
+**Hồ sơ bệnh nhân & Customer 360 (L4/B2/K8)** — `GET|POST /api/v1/staff/patients`, `PUT /api/v1/staff/patients/{id}`, `GET /api/v1/staff/patients/{id}/360` (giải mã AES-256 `medical_history`, trả tiến trình `Buổi X/Y`, phân loại uy tín), `GET /api/v1/customer/patients` (cổng K8 cá nhân hóa theo JWT).
+**Hoàn tất khám đầy đủ (UC-14 — B2)** — `GET /api/v1/doctor/appointments/{id}/exam-context`, `PATCH /api/v1/doctor/appointments/{id}/complete` và `POST /api/v1/doctor/appointments/{id}/complete-treatment` (bắt buộc xác nhận cảnh báo y tế đỏ `422 MEDICAL_ALERT_UNACKNOWLEDGED`, thay thế dịch vụ tạm vãng lai, cập nhật `treatment_progress`, khóa bản ghi `409 TREATMENT_RECORD_LOCKED` và tự sinh `Care_Task`).
+**Đánh giá khách hàng (K9)** — `GET|POST /api/v1/public/feedback/{token}`, `GET /api/v1/public/feedback/verify-token`, và `POST /api/v1/customer/appointments/{id}/feedback` (cho khách đã đăng nhập).
+**Báo cáo & Kiểm toán Quản lý (Q5)** — `GET /api/v1/manager/care/reports/summary` (alias `/api/v1/manager/reports/overview`), `GET /api/v1/manager/care/reports/export.csv`, `GET /api/v1/manager/audit-logs`.
 
 ## 4. Đối chiếu SRS → code
 | SRS | Hiện thực |
@@ -63,14 +66,16 @@ Gửi tin: kiểm tra còn phù hợp (lịch còn Đã xác nhận, đúng gi�
 7. Link đánh giá hạn 14 ngày (`feedback_link_ttl_days`), token 128-bit, cấp lại khi gửi lại tin.
 8. Migration gán kịch bản PROSTHETIC cho "Tẩy trắng răng" (SRS 2.2.2 xếp vào nhóm phục hình/thẩm mỹ) và thêm lưu ý "ăn no trước khi nhổ răng khôn" (ví dụ của SRS) vào cột mới `service.pre_visit_instruction`.
 
-## 7. Chưa làm / hạn chế (nói thẳng)
-- **Chưa biên dịch và chưa chạy thử** (môi trường làm việc không có JDK/Maven/Postgres/mạng). Cần `./mvnw test` và chạy thử với DB thật; có thể còn lỗi nhỏ.
-- Zalo: chưa tự refresh access token; mã lỗi "SĐT không dùng Zalo" chưa đối chiếu tài liệu Zalo (mọi lỗi rõ ràng đều chuyển SMS); tên tham số template (`MessageComposer`) phải khớp template đã duyệt.
-- SMS Brandname thật: chưa có (mock). Giới hạn độ dài SMS chưa xử lý.
-- Tin xác nhận/đổi/hủy lịch (FR-27 phần giao dịch) thuộc luồng đặt lịch hiện có: hàng đợi đã hỗ trợ khái niệm nhưng chưa nối vào `AppointmentBookingService`.
-- Không tự đóng việc nhắc tái khám khi khách đã đặt lịch mới; không có chúc mừng sinh nhật tự động; chưa phân loại uy tín khách (SRS không nêu ngưỡng).
-- Nghỉ phép/ca trực của lễ tân chưa có dữ liệu nên chia việc chỉ theo tài khoản đang hoạt động.
-- `complete` mới là bản tối thiểu của UC-14.
-- Test mới chỉ là unit test (`SymptomDetectorTest`, `WorkingTimeCalculatorTest` có dùng Mockito); chưa có test tích hợp cho SQL. Các test `@SpringBootTest` có sẵn của team cần DB đã chạy `05_cskh_patch.sql`.
-- `complete` có thể trùng với UC-14 đầy đủ nếu đồng đội làm sau: khi đó giữ một nơi duy nhất, chỉ cần phát `AppointmentCompletedEvent` (hoặc gọi `CareTriggerService.onAppointmentCompleted`).
+## 7. Trạng thái hoàn thiện & phần chờ cấu hình Production
+- **Đã biên dịch và kiểm thử tích hợp đầy đủ** với PostgreSQL thật (`Booking71CompletionTests` + `Care81CompletionTests` + toàn bộ unit/integration test).
+- **Đã hoàn thiện đầy đủ nghiệp vụ 7.1 & 8.1**:
+  - Mã hóa/giải mã AES-256-GCM cho `patient_profile.medical_history` (`MedicalHistoryCryptoService`), phân quyền phạm vi Bác sĩ (`403 ACCESS_DENIED_SCOPE`) và che SĐT.
+  - UC-14 hoàn tất khám đầy đủ (xác nhận cảnh báo y tế đỏ `422`, thay thế dịch vụ tạm vãng lai, tiến trình điều trị `Buổi X/Y`, khóa hồ sơ sau khi hoàn tất `409`, trả danh sách `generatedCareTasks`).
+  - Tự động đóng việc `RECALL` mở và bỏ qua job nhắc tái khám khi bệnh nhân đã đặt lịch hẹn mới; phân loại mức độ uy tín khách hàng (`RESTRICTED`, `WARNING`, `LOYAL`, `NORMAL`).
+  - Tin giao dịch (OTP, xác nhận/đổi/hủy lịch — FR-27) nối vào `TransactionalNotificationService` (ưu tiên Zalo ZNS → dự phòng SMS, ghi `notification_log`, tự tạo `CONFIRM_CALL` khi xác nhận thất bại cả 2 kênh).
+  - Báo cáo tổng hợp Đặt lịch & CSKH kèm xuất CSV UTF-8 BOM (`export.csv`) và API tra cứu `audit_log` bất biến cho Quản lý.
+- **Phần để lại cho giai đoạn triển khai Production (theo kế hoạch đồ án)**:
+  - Kết nối cổng **SMS Brandname thật** (hiện dùng `MockSmsSender` chi phí 0đ, vẫn ghi đầy đủ `notification_log`).
+  - Cơ chế **tự động refresh access token Zalo ZNS** và đối chiếu template ID thực tế của Zalo OA khi đăng ký doanh nghiệp.
+  - Quản lý ca trực/nghỉ phép chi tiết của Lễ tân (hiện giao việc vòng tròn theo tài khoản `RECEPTIONIST` đang hoạt động) và kịch bản chúc mừng sinh nhật tự động.
  

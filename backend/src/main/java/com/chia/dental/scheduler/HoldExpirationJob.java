@@ -1,5 +1,6 @@
 package com.chia.dental.scheduler;
 
+import com.chia.dental.care.notification.TransactionalNotificationService;
 import com.chia.dental.common.audit.AuditLogService;
 import com.chia.dental.entity.Appointment;
 import com.chia.dental.repository.AppointmentRepository;
@@ -16,7 +17,8 @@ import java.util.Map;
 
 /**
  * Background Job tự động quét và hủy các lịch hẹn PENDING quá hạn giữ chỗ hold_until (5.3.6 mục a.1).
- * Giải phóng tài nguyên bác sĩ và ghế nha, ghi audit_log (actor_type = 'SYSTEM'), không tính no_show_event.
+ * Giải phóng tài nguyên bác sĩ và ghế nha, ghi audit_log (actor_type = 'SYSTEM'),
+ * gửi thông báo hủy lịch cho khách và không tính no_show_event.
  */
 @Slf4j
 @Component
@@ -27,6 +29,7 @@ public class HoldExpirationJob {
 
     private final AppointmentRepository appointmentRepository;
     private final AuditLogService auditLogService;
+    private final TransactionalNotificationService notificationService;
 
     @Scheduled(fixedDelayString = "${app.scheduling.hold-expiration-ms:60000}")
     @Transactional
@@ -53,6 +56,10 @@ public class HoldExpirationJob {
                     Map.of("status", "PENDING", "holdUntil", String.valueOf(holdUntilStr)),
                     Map.of("status", "CANCELLED", "cancelledByType", "SYSTEM", "cancelReason", "Hết hạn giữ chỗ")
             );
+
+            int year = appt.getDateTime().atZoneSameInstant(CLINIC_ZONE).getYear();
+            String apptCode = String.format("LH-%d-%06d", year, appt.getAppointmentId());
+            notificationService.sendAppointmentCancelled(appt, apptCode, "Hết hạn giữ chỗ");
             count++;
         }
 

@@ -64,7 +64,7 @@ public class CareTaskService {
         Map<String, Object> old = snapshot(t);
         t.setStatus(CareConstants.TASK_IN_PROGRESS);
         t.setAssigneeId(actor.getId());
-        taskRepository.save(t);
+        taskRepository.saveAndFlush(t);
         audit.logStaff(actor.getId(), "CARE_TASK_START", "care_task", taskId, old, snapshot(t));
         return get(taskId);
     }
@@ -81,7 +81,7 @@ public class CareTaskService {
         Map<String, Object> old = snapshot(t);
         t.setStatus(CareConstants.TASK_NEEDS_MEDICAL);
         t.setMedicalRequestNote(note.trim());
-        taskRepository.save(t);
+        taskRepository.saveAndFlush(t);
         audit.logStaff(actor.getId(), "CARE_TASK_REQUEST_MEDICAL", "care_task", taskId, old, snapshot(t));
         return get(taskId);
     }
@@ -95,14 +95,14 @@ public class CareTaskService {
             List<Long> doctor = jdbc.queryForList("SELECT staff_id FROM appointment WHERE appointment_id = ?",
                     Long.class, t.getAppointmentId());
             if (doctor.isEmpty() || !doctor.get(0).equals(actor.getId())) {
-                throw new BusinessException("FORBIDDEN_SCOPE", "Bạn chỉ phản hồi được việc thuộc bệnh nhân bạn phụ trách.",
+                throw new BusinessException("ACCESS_DENIED_SCOPE", "Bạn chỉ phản hồi được việc thuộc bệnh nhân bạn phụ trách.",
                         HttpStatus.FORBIDDEN);
             }
         }
         Map<String, Object> old = snapshot(t);
         t.setStatus(CareConstants.TASK_IN_PROGRESS);
         t.setMedicalResponseNote(note.trim());
-        taskRepository.save(t);
+        taskRepository.saveAndFlush(t);
         audit.logStaff(actor.getId(), "CARE_TASK_MEDICAL_RESPONSE", "care_task", taskId, old, snapshot(t));
         return get(taskId);
     }
@@ -121,7 +121,7 @@ public class CareTaskService {
         t.setStatus(CareConstants.TASK_CLOSED);
         t.setResultNote(resultNote.trim());
         t.setCompletedAt(OffsetDateTime.now(CareConstants.ZONE));
-        taskRepository.save(t);
+        taskRepository.saveAndFlush(t);
         audit.logStaff(actor.getId(), "CARE_TASK_CLOSE", "care_task", taskId, old, snapshot(t));
         return get(taskId);
     }
@@ -170,7 +170,7 @@ public class CareTaskService {
         }
         long patientId = ((Number) rows.get(0).get("patient_id")).longValue();
         OffsetDateTime now = OffsetDateTime.now(CareConstants.ZONE);
-        CareTask t = taskRepository.save(CareTask.builder()
+        CareTask t = taskRepository.saveAndFlush(CareTask.builder()
                 .appointmentId(appointmentId).patientId(patientId)
                 .taskType(CareConstants.TYPE_CONFIRM_CALL).source(CareConstants.SOURCE_MANUAL)
                 .assigneeId(actor.getId()).createdAt(now).scheduledAt(now).visibleFrom(now).slaDeadline(now)
@@ -212,7 +212,10 @@ public class CareTaskService {
     }
 
     private static String norm(String s) {
-        return s == null || s.isBlank() ? null : s.trim().toUpperCase();
+        if (s == null || s.isBlank()) return null;
+        String upper = s.trim().toUpperCase();
+        // Tương thích tên trạng thái NEED_SPECIALIST trong tài liệu 5.3.6 mục d -> NEEDS_MEDICAL trong DB
+        return "NEED_SPECIALIST".equals(upper) ? CareConstants.TASK_NEEDS_MEDICAL : upper;
     }
 
     private static int clampSize(int size) {

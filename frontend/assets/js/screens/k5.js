@@ -2,7 +2,7 @@
 import { api } from "../api/index.js";
 import { getDraft, setDraft, setCustomerAuth, session, setCustomerPhone } from "../core/session.js";
 import { navigate } from "../core/router.js";
-import { esc, toast, ticker } from "../core/ui.js";
+import { esc, toast, ticker, modal } from "../core/ui.js";
 import { fmtDate, fmtTime, fmtRange, money } from "../core/format.js";
 import { config } from "../config.js";
 
@@ -93,9 +93,14 @@ export default {
         help.textContent = `Đã gửi mã tới ${phone}. ${isResend ? "Mã cũ đã bị thay thế." : ""} Mã hết hạn sau ${Math.ceil(expireLeft / 60)} phút.`
           + (demoCode ? ` Mã demo (prototype): ${demoCode}.` : "");
       } catch (ex) {
-        help.textContent = "";
-        demoCode = null;
-        alertBox.innerHTML = `<div class="banner danger">${esc(ex.message)}</div>`;
+        if (ex?.code === "OTP_RESEND_COOLDOWN") {
+          if (resendLeft <= 0) resendLeft = 60;
+          alertBox.innerHTML = `<div class="banner warn">${esc(ex.message)}</div>`;
+        } else {
+          help.textContent = "";
+          demoCode = null;
+          alertBox.innerHTML = `<div class="banner danger">${esc(ex.message)}</div>`;
+        }
       }
       const demoBtn = root.querySelector("[data-demo-otp]");
       if (demoBtn) demoBtn.style.display = demoCode ? "" : "none";
@@ -161,7 +166,21 @@ export default {
 
     root.querySelector("[data-policy]").onclick = (e) => {
       e.preventDefault();
-      toast("Chính sách dữ liệu: thông tin chỉ dùng cho đặt lịch và chăm sóc sau khám.");
+      modal({
+        title: "Chính sách xử lý dữ liệu cá nhân (v1.0-2026)",
+        width: 560,
+        body: `
+          <div class="stack small" style="line-height:1.65">
+            <p style="margin:0">Phòng khám <b>${esc(config.clinicName)}</b> chỉ thu thập và sử dụng thông tin cá nhân của bạn cho các mục đích sau:</p>
+            <ul style="margin:0;padding-left:18px">
+              <li>Xác thực đặt lịch hẹn qua OTP và đối chiếu hồ sơ bệnh nhân.</li>
+              <li>Gửi thông báo xác nhận, thay đổi, hủy lịch và nhắc lịch khám qua Zalo ZNS/SMS.</li>
+              <li>Chăm sóc sau điều trị, nhắc lịch tái khám định kỳ và tiếp nhận đánh giá chất lượng.</li>
+            </ul>
+            <p class="muted" style="margin:0">Dữ liệu tiền sử y tế được mã hóa bảo mật (AES-256) và giới hạn quyền truy cập theo vai trò. Bạn có quyền yêu cầu từ chối nhận tin CSKH (opt-out) bất cứ lúc nào qua lễ tân hoặc hotline <b>${esc(config.hotline)}</b>.</p>
+          </div>`,
+        actions: [{ label: "Đã hiểu", value: true, kind: "primary" }],
+      });
     };
 
     sendOtp(false);

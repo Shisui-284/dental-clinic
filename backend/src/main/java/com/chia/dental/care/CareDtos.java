@@ -74,7 +74,8 @@ public final class CareDtos {
             List<VisitBrief> recentVisits,
             List<CareTaskView> recentTasks,
             List<NotificationLogView> recentNotifications,
-            List<FeedbackView> recentFeedback) {}
+            List<FeedbackView> recentFeedback,
+            String reputationTier, String reputationLabel) {}
 
     public record OptOutRequest(
             @NotNull(message = "Bắt buộc chọn bật/tắt từ chối nhận tin") Boolean optedOut,
@@ -133,5 +134,14 @@ public final class CareDtos {
             Map<String, Long> tasksByStatus, Map<String, Long> tasksByType, long overdueOpenTasks,
             Map<String, Long> notificationsByChannelAndStatus, Double notificationSuccessRate,
             long feedbackCount, Double averageRating, long alertFeedbackCount,
-            Map<String, Long> complaintsByStatus, List<CareTaskView> overdueTasks) {}
+            Map<String, Long> complaintsByStatus, List<CareTaskView> overdueTasks,
+            Map<String, Long> appointmentsByStatus, long noShowCount) {}
+
+    public record AuditLogView(
+            Long logId, String actorType,
+            Long actorStaffId, String actorStaffName,
+            Long actorCustomerId, String actorPhone,
+            String actionType, String targetEntity, String targetId,
+            String oldValue, String newValue, String ipAddress,
+            OffsetDateTime eventTime) {}
 }

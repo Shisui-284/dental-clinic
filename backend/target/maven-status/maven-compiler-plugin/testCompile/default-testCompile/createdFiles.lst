@@ -1,6 +1,10 @@
-com\chia\dental\care\WorkingTimeCalculatorTest.class
-com\chia\dental\care\WorkingTimeCalculatorTest$1.class
+com\chia\dental\Care81CompletionTests.class
 com\chia\dental\BookingPart2And3ApiTests.class
 com\chia\dental\DentalPrototypeApiTests.class
+com\chia\dental\Booking71CompletionTests$1.class
+com\chia\dental\care\WorkingTimeCalculatorTest.class
+com\chia\dental\care\WorkingTimeCalculatorTest$1.class
 com\chia\dental\BookingPart1ApiTests.class
 com\chia\dental\care\SymptomDetectorTest.class
+com\chia\dental\Booking71CompletionTests.class
+com\chia\dental\Booking71CompletionTests$2.class

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -112,6 +113,59 @@ public class FeedbackService {
     }
 
     /**
+     * Khách hàng đã đăng nhập gửi đánh giá trực tiếp cho lịch hẹn của mình (5.3.5 mục 6 — POST /api/v1/customer/appointments/{id}/feedback).
+     */
+    @Transactional
+    public SubmitFeedbackResponse submitByCustomer(long appointmentId, UserPrincipal customer, int rating, String comment) {
+        OffsetDateTime now = OffsetDateTime.now(CareConstants.ZONE);
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT a.status, a.staff_id, a.patient_id, p.customer_id
+              FROM appointment a JOIN patient_profile p ON p.patient_id = a.patient_id
+             WHERE a.appointment_id = ?""", appointmentId);
+        if (rows.isEmpty()) {
+            throw new BusinessException("APPOINTMENT_NOT_FOUND", "Không tìm thấy lịch hẹn.", HttpStatus.NOT_FOUND);
+        }
+        Map<String, Object> appt = rows.get(0);
+        long ownerCustomerId = ((Number) appt.get("customer_id")).longValue();
+        if (customer == null || customer.getId() == null || ownerCustomerId != customer.getId()) {
+            throw new BusinessException("ACCESS_DENIED_SCOPE",
+                    "Bạn không có quyền đánh giá lịch hẹn này.", HttpStatus.FORBIDDEN);
+        }
+        if (!"COMPLETED".equals(appt.get("status"))) {
+            throw new BusinessException("APPOINTMENT_NOT_COMPLETED",
+                    "Chỉ đánh giá được buổi khám đã hoàn tất.", HttpStatus.CONFLICT);
+        }
+        if (feedbackRepository.existsByAppointmentId(appointmentId)) {
+            throw new BusinessException("FEEDBACK_ALREADY_SUBMITTED",
+                    "Buổi khám này đã được đánh giá trước đó.", HttpStatus.CONFLICT);
+        }
+
+        String cleanComment = comment == null || comment.isBlank() ? null : comment.trim();
+        boolean symptom = symptomDetector.detect(cleanComment);
+        boolean alert = rating <= 3 || symptom;
+        long patientId = ((Number) appt.get("patient_id")).longValue();
+
+        Feedback fb = feedbackRepository.save(Feedback.builder()
+                .appointmentId(appointmentId).customerId(ownerCustomerId).patientId(patientId)
+                .staffId(((Number) appt.get("staff_id")).longValue())
+                .ratingScore((short) rating).comment(cleanComment)
+                .alertFlag(alert).isHidden(false).createdAt(now).build());
+        jdbc.update("UPDATE feedback_token SET used_at = ? WHERE appointment_id = ? AND used_at IS NULL",
+                now, appointmentId);
+
+        if (alert) {
+            raiseAlert(fb, symptom, now);
+        }
+        audit.logCustomer(ownerCustomerId, "FEEDBACK_SUBMIT", "feedback", fb.getFeedbackId(), null,
+                Map.of("rating", rating, "alert", alert, "via", "CUSTOMER_PORTAL"));
+
+        String msg = alert && rating <= 3
+                ? "Cảm ơn quý khách. Phòng khám sẽ liên hệ trong 48h."
+                : "Cảm ơn quý khách đã đánh giá.";
+        return new SubmitFeedbackResponse(alert, msg);
+    }
+
+    /**
      * Bảo đảm có Complaint cho ca cảnh báo, giao lễ tân (vòng tròn), đặt hạn 48h làm việc và mức độ.
      * Trigger DB đã tự tạo Complaint cho ≤3 sao; ca có từ khóa nhưng >3 sao thì tạo tại đây.
      */
@@ -123,7 +177,7 @@ public class FeedbackService {
         c.setSeverity(symptom ? "HIGH" : (fb.getRatingScore() <= 2 ? "MEDIUM" : "LOW"));
         if (c.getHandlerId() == null) c.setHandlerId(assigneeSelector.nextForComplaint());
         c.setSlaDeadline(workingTime.addWorkingHours(now, config.getInt("care_sla_hours", 48)));
-        complaintRepository.save(c);
+        complaintRepository.saveAndFlush(c);
     }
 
     // ------------------------------------------------------------------ nhân sự
@@ -148,7 +202,7 @@ public class FeedbackService {
         fb.setIsHidden(hide);
         fb.setHiddenBy(hide ? actor.getId() : null);
         fb.setHiddenAt(hide ? OffsetDateTime.now(CareConstants.ZONE) : null);
-        feedbackRepository.save(fb);
+        feedbackRepository.saveAndFlush(fb);
         audit.logStaff(actor.getId(), hide ? "FEEDBACK_HIDE" : "FEEDBACK_UNHIDE", "feedback", feedbackId,
                 Map.of("hidden", !hide), Map.of("hidden", hide, "reason", reason));
     }

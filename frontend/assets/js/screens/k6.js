@@ -18,6 +18,9 @@ export default {
       try {
         const r = await api.myAppointments({ phone: session.customer?.phone || getDraft().phone, scope: "upcoming" });
         appt = r.items.find((x) => x.id === id) || null;
+        if (appt) {
+          try { sessionStorage.setItem("qldapm_last_appt_72", JSON.stringify(appt)); } catch { /* ignore */ }
+        }
       } catch { /* ignore */ }
     }
     if (!appt) {
@@ -41,7 +44,7 @@ export default {
                 <dt>Mã lịch</dt><dd class="mono">${esc(appt.code)}</dd>
                 <dt>Ngày</dt><dd>${fmtDate(appt.start)}</dd>
                 <dt>Giờ</dt><dd>${fmtRange(appt.start, appt.duration)}</dd>
-                <dt>Bác sĩ</dt><dd>${esc(appt.doctorName || "Hệ thống phân bổ")}</dd>
+                <dt>Bác sĩ</dt><dd>${esc(appt.doctorName || "Hệ thống phân bổ")}${appt.doctorAutoAssigned ? ' <span class="badge">Tự phân bổ</span>' : ""}</dd>
                 <dt>Người khám</dt><dd>${esc(appt.patientName)}</dd>
               </dl>
             </div>

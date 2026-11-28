@@ -26,7 +26,7 @@ export const api = {
     live.checkPhone,
   ),
   requestOtp: route(
-    (phone) => post("/api/v1/auth/otp/request", { phone }),
+    (phone, purpose = "BOOKING") => post("/api/v1/auth/otp/request", { phone, purpose }),
     live.requestOtp,
   ),
   verifyOtp: route(
@@ -67,7 +67,7 @@ export const api = {
     live.reschedule,
   ),
   cancel: route(
-    (id, reason) => patch(`/api/v1/customer/appointments/${id}/cancel`, { reason }),
+    (id, reason) => patch(`/api/v1/customer/appointments/${id}/cancel`, reason ? { reason } : {}),
     live.cancel,
   ),
 
@@ -251,5 +251,55 @@ export const api = {
   unhideComplaint: route(
     (complaintId, reason) => patch(`/api/v1/manager/care/complaints/${complaintId}/unhide`, { reason }),
     live.unhideComplaint,
+  ),
+
+  /* ---------- 8.1 bổ sung: Hồ sơ Bệnh nhân 360, K8, K9, UC-14 B2, CSV & Audit Log ---------- */
+  staffPatients: route(
+    (params) => get("/api/v1/staff/patients", params),
+    live.staffPatients,
+  ),
+  patient360: route(
+    (patientId) => get(`/api/v1/staff/patients/${patientId}/360`),
+    live.patient360,
+  ),
+  createPatient: route(
+    (payload) => post("/api/v1/staff/patients", payload),
+    live.createPatient,
+  ),
+  updatePatient: route(
+    (patientId, payload) => put(`/api/v1/staff/patients/${patientId}`, payload),
+    live.updatePatient,
+  ),
+  customerPatients: route(
+    () => get("/api/v1/customer/patients"),
+    live.customerPatients,
+  ),
+  submitCustomerFeedback: route(
+    (appointmentId, payload) => post(`/api/v1/customer/appointments/${appointmentId}/feedback`, payload),
+    live.submitCustomerFeedback,
+  ),
+  publicFeedbackInfo: route(
+    (token) => get(`/api/v1/public/feedback/${encodeURIComponent(token)}`),
+    live.publicFeedbackInfo,
+  ),
+  submitPublicFeedback: route(
+    (token, payload) => post(`/api/v1/public/feedback/${encodeURIComponent(token)}`, payload),
+    live.submitPublicFeedback,
+  ),
+  doctorExamContext: route(
+    (appointmentId) => get(`/api/v1/doctor/appointments/${appointmentId}/exam-context`),
+    live.doctorExamContext,
+  ),
+  doctorCompleteTreatment: route(
+    (appointmentId, payload) => post(`/api/v1/doctor/appointments/${appointmentId}/complete-treatment`, payload),
+    live.doctorCompleteTreatment,
+  ),
+  managerReportCsv: route(
+    (params) => get("/api/v1/manager/care/reports/export.csv", params),
+    live.managerReportCsv,
+  ),
+  managerAuditLogs: route(
+    (params) => get("/api/v1/manager/audit-logs", params),
+    live.managerAuditLogs,
   ),
 };

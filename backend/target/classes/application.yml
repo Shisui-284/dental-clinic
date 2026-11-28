@@ -30,6 +30,7 @@ app:
     expire-minutes: 5
     max-retries: 5
     lock-minutes: 30
+    resend-cooldown-seconds: 60
     prototype-expose-code: true # Chỉ bật ở môi trường prototype/dev để dễ test trên Swagger/Postman
   scheduling:
     enabled: true

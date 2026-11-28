@@ -13,14 +13,17 @@ import com.chia.dental.repository.PatientProfileRepository;
 import com.chia.dental.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -33,6 +36,7 @@ public class BlacklistService {
     private final NoShowEventRepository noShowEventRepository;
     private final ClinicConfigService clinicConfigService;
     private final AuditLogService auditLogService;
+    private final JdbcTemplate jdbcTemplate;
 
     @Transactional(readOnly = true)
     public List<BlacklistedCustomerDto> getBlacklistedCustomers() {
@@ -122,6 +126,57 @@ public class BlacklistService {
                 .unlockedByStaffId(principal.getId())
                 .unlockedAt(now)
                 .build();
+    }
+
+    /**
+     * Đồng bộ trạng thái Blacklist có xét mốc gỡ khóa đặc cách gần nhất (last_unlocked_at — 5.3.8 mục 3):
+     * Nếu Quản lý đã gỡ khóa đặc cách trong cửa sổ 12 tháng, chỉ đếm các vi phạm No-show MỚI phát sinh
+     * sau thời điểm gỡ khóa để không khóa lại oan ngay ở lần vắng đầu tiên sau khi mở khóa.
+     */
+    @Transactional
+    public boolean refreshBlacklistRespectingUnlock(Long customerId) {
+        if (customerId == null || !customerRepository.existsById(customerId)) {
+            return false;
+        }
+        int threshold = clinicConfigService.getBlacklistThreshold();
+        int windowMonths = clinicConfigService.getBlacklistWindowMonths();
+        OffsetDateTime windowStart = OffsetDateTime.now(CLINIC_ZONE).minusMonths(windowMonths);
+        Optional<OffsetDateTime> lastUnlockedAt = findLastUnlockedAt(customerId);
+
+        long effectiveCount;
+        if (lastUnlockedAt.isPresent() && lastUnlockedAt.get().isAfter(windowStart)) {
+            effectiveCount = noShowEventRepository.countActiveStrictlyAfter(customerId, lastUnlockedAt.get());
+        } else {
+            effectiveCount = noShowEventRepository.countActiveInWindow(customerId, windowStart);
+        }
+
+        boolean shouldBlacklist = effectiveCount >= threshold;
+        // Ghi trực tiếp xuống SQL để ghi đè kết quả trigger trg_no_show_blacklist (tránh lệch JPA L1 cache)
+        jdbcTemplate.update(
+                "UPDATE customer SET is_blacklisted = ? WHERE customer_id = ? AND is_blacklisted IS DISTINCT FROM ?",
+                shouldBlacklist, customerId, shouldBlacklist
+        );
+        customerRepository.findById(customerId).ifPresent(c -> c.setIsBlacklisted(shouldBlacklist));
+        return shouldBlacklist;
+    }
+
+    public Optional<OffsetDateTime> findLastUnlockedAt(Long customerId) {
+        List<Timestamp> rows = jdbcTemplate.query(
+                """
+                SELECT event_time FROM audit_log
+                 WHERE action_type = 'BLACKLIST_UNLOCK'
+                   AND target_entity = 'customer'
+                   AND target_id = ?
+                 ORDER BY event_time DESC, log_id DESC
+                 LIMIT 1
+                """,
+                (rs, i) -> rs.getTimestamp("event_time"),
+                String.valueOf(customerId)
+        );
+        if (rows.isEmpty() || rows.get(0) == null) {
+            return Optional.empty();
+        }
+        return Optional.of(rows.get(0).toInstant().atZone(CLINIC_ZONE).toOffsetDateTime());
     }
 
     private NoShowEventDto toDto(NoShowEvent e) {

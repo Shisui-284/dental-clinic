@@ -10,9 +10,9 @@ export const STAFF_NAV = [
   { id: "l3", code: "L3", label: "Điều phối trong ngày", roles: ["RECEPTIONIST", "MANAGER"] },
   { group: "Cổng Bác sĩ", roles: ["DOCTOR", "MANAGER"] },
   { id: "b1", code: "B1", label: "Lịch khám & Xin nghỉ", roles: ["DOCTOR", "MANAGER"] },
-  { id: "b2", code: "B2", label: "Hỗ trợ chuyên môn", roles: ["DOCTOR"] },
+  { id: "b2", code: "B2", label: "Khám điều trị & Hỗ trợ CM", roles: ["DOCTOR", "MANAGER"] },
   { group: "Quản trị phòng khám", roles: ["MANAGER"] },
-  { id: "q1", code: "Q1", label: "Duyệt nghỉ & Xung đột", roles: ["MANAGER"] },
+  { id: "q1", code: "Q1", label: "Ca làm, Duyệt nghỉ & Xung đột", roles: ["MANAGER"] },
   { id: "q2", code: "Q2", label: "Quản lý Blacklist", roles: ["MANAGER"] },
   { id: "q5", code: "Q5", label: "Báo cáo CSKH", roles: ["MANAGER"] },
   { group: "Chăm sóc khách hàng", roles: ["RECEPTIONIST", "MANAGER"] },
@@ -35,12 +35,13 @@ export function customerFrame({ content, activeStep = 0, phone = "" }) {
         </a>
         <div class="spacer"></div>
         <a class="btn sm" href="#/k7">Lịch hẹn của tôi</a>
+        <a class="btn sm" href="#/k8">Lịch sử khám & Tiến trình</a>
         <a class="btn sm ghost" href="#/login">Cổng nhân sự</a>
         <span class="small muted">Hotline ${esc(config.hotline)}</span>
       </div>
     </header>
     <main class="cust-main">
-      ${phone ? `<div class="banner info">Đang đặt lịch cho số <b>${esc(phone)}</b>. Bạn sẽ nhận OTP ở bước cuối.</div>` : ""}
+      ${phone && activeStep > 0 ? `<div class="banner info">Đang đặt lịch cho số <b>${esc(phone)}</b>. Bạn sẽ nhận OTP ở bước cuối.</div>` : ""}
       ${stepBar}
       ${content}
     </main>`;
@@ -61,7 +62,7 @@ export function staffFrame({ content, active }) {
       <aside class="sidebar">
         <div class="brand"><span class="mark">CH</span><span>${esc(config.clinicName)}<small>Cổng nhân sự</small></span></div>
         <nav class="nav">${nav}</nav>
-        <div class="side-foot">Phân hệ Đặt lịch (7.1 + 7.2)<br>Desktop 1440×900</div>
+        <div class="side-foot">CHIA Dental Clinic<br>Desktop Web 1440×900</div>
       </aside>
       <div class="staff-body">
         <div class="topbar">

@@ -30,5 +30,13 @@ public interface NoShowEventRepository extends JpaRepository<NoShowEvent, Long> 
           AND e.occurredAt >= :windowStart
     """)
     long countActiveInWindow(@Param("customerId") Long customerId, @Param("windowStart") OffsetDateTime windowStart);
+
+    @Query("""
+        SELECT COUNT(e) FROM NoShowEvent e
+        WHERE e.patient.customer.customerId = :customerId
+          AND e.isReversed = false
+          AND e.occurredAt > :afterTime
+    """)
+    long countActiveStrictlyAfter(@Param("customerId") Long customerId, @Param("afterTime") OffsetDateTime afterTime);
 }
 

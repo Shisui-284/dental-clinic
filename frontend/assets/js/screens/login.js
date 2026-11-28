@@ -88,11 +88,11 @@ export default {
         const role = data.staff?.role;
         let target = requestedNext;
         if (role === "DOCTOR") {
-          target = "b1";
+          target = ["b1", "b2"].includes(requestedNext) ? requestedNext : "b1";
         } else if (role === "RECEPTIONIST") {
-          target = ["l1", "l2", "l3"].includes(requestedNext) ? requestedNext : "l1";
+          target = ["l1", "l2", "l3", "l4", "l5", "l6"].includes(requestedNext) ? requestedNext : "l1";
         } else if (role === "MANAGER") {
-          target = ["l1", "l2", "l3", "b1", "q1", "q2"].includes(requestedNext) ? requestedNext : "l1";
+          target = ["l1", "l2", "l3", "l4", "l5", "l6", "b1", "q1", "q2", "q5"].includes(requestedNext) ? requestedNext : "l1";
         } else {
           target = "l1";
         }

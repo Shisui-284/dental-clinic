@@ -1,6 +1,9 @@
 package com.chia.dental.booking;
 
 import com.chia.dental.booking.AppointmentDtos.*;
+import com.chia.dental.care.CareDtos.SubmitFeedbackRequest;
+import com.chia.dental.care.CareDtos.SubmitFeedbackResponse;
+import com.chia.dental.care.feedback.FeedbackService;
 import com.chia.dental.common.response.ApiResponse;
 import com.chia.dental.security.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +28,7 @@ import java.util.List;
 public class CustomerAppointmentController {
 
     private final AppointmentBookingService bookingService;
+    private final FeedbackService feedbackService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -55,11 +59,11 @@ public class CustomerAppointmentController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @Operation(summary = "Khách hàng tự hủy lịch hẹn khi còn >= 4 giờ trước giờ hẹn")
+    @Operation(summary = "Khách hàng tự hủy lịch hẹn khi còn >= 4 giờ trước giờ hẹn (lý do tùy chọn)")
     public ApiResponse<AppointmentResponse> cancelAppointment(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal,
-            @Valid @RequestBody CancelAppointmentRequest req) {
+            @Valid @RequestBody(required = false) CustomerCancelAppointmentRequest req) {
         return ApiResponse.ok("Hủy lịch hẹn thành công",
                 bookingService.cancelCustomerAppointment(id, principal, req));
     }
@@ -76,5 +80,15 @@ public class CustomerAppointmentController {
         return ResponseEntity.ok()
                 .headers(headers)
                 .body(payload.content().getBytes(StandardCharsets.UTF_8));
+    }
+
+    @PostMapping("/{id}/feedback")
+    @Operation(summary = "Khách hàng đã đăng nhập gửi đánh giá 1–5 sao cho buổi khám đã hoàn tất (5.3.5 mục 6)")
+    public ApiResponse<SubmitFeedbackResponse> submitFeedback(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody SubmitFeedbackRequest req) {
+        SubmitFeedbackResponse res = feedbackService.submitByCustomer(id, principal, req.rating(), req.comment());
+        return ApiResponse.ok(res.message(), res);
     }
 }

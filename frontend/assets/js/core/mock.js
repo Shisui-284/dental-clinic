@@ -879,13 +879,36 @@ const routes = [
     return { date, leaves };
   }],
 
-  ["GET", /^\/api\/v1\/staff\/doctor-schedules$/, () => {
-    const today = dateKey(new Date());
-    const tomorrow = dateKey(new Date(Date.now() + DAY));
-    return [
-      { id: "SCH1", staffId: "D01", doctorName: "BS. Trần Minh", shiftDate: today, startTime: "08:00", endTime: "17:30", status: "ACTIVE" },
-      { id: "SCH2", staffId: "D01", doctorName: "BS. Trần Minh", shiftDate: tomorrow, startTime: "08:00", endTime: "17:30", status: "ACTIVE" },
-    ];
+  ["GET", /^\/api\/v1\/staff\/doctor-schedules$/, (m, body, q) => {
+    if (!Array.isArray(db.schedules)) {
+      const today = dateKey(new Date());
+      const tomorrow = dateKey(new Date(Date.now() + DAY));
+      db.schedules = [
+        { id: "SCH1", staffId: "D01", doctorName: "BS. Trần Minh", shiftDate: today, startTime: "08:00", endTime: "17:30", status: "ACTIVE" },
+        { id: "SCH2", staffId: "D01", doctorName: "BS. Trần Minh", shiftDate: tomorrow, startTime: "08:00", endTime: "17:30", status: "ACTIVE" },
+      ];
+      save(db);
+    }
+    const staffId = q.get("staffId");
+    const fromDate = q.get("fromDate");
+    return db.schedules.filter((s) => (!staffId || s.staffId === staffId) && (!fromDate || s.shiftDate >= fromDate));
+  }],
+
+  ["POST", /^\/api\/v1\/staff\/schedules$/, (m, body) => {
+    db.schedules = Array.isArray(db.schedules) ? db.schedules : [];
+    const doc = DOCTORS.find((d) => d.id === String(body.staffId)) || DOCTORS[0];
+    const item = {
+      id: "SCH" + Date.now(),
+      staffId: doc.id,
+      doctorName: doc.name,
+      shiftDate: body.shiftDate,
+      startTime: String(body.startTime || "08:00").slice(0, 5),
+      endTime: String(body.endTime || "17:00").slice(0, 5),
+      status: "ACTIVE",
+    };
+    db.schedules.unshift(item);
+    save(db);
+    return item;
   }],
 
   ["POST", /^\/api\/v1\/doctor\/leaves$/, (m, body) => {
@@ -970,6 +993,152 @@ const routes = [
     }
     return { isBlacklisted: false, warning: "Đã mở khóa đặc cách trong chế độ Mock." };
   }],
+
+  /* ---------- Mock cho các endpoint 8.1 bổ sung (Hồ sơ 360, K8, K9, UC-14 B2, CSV & Audit) ---------- */
+  ["GET", /^\/api\/v1\/staff\/patients$/, (m, body, q) => {
+    const kw = (q.get("q") || "").toLowerCase();
+    const patients = ensureCare().patients || [
+      { patientId: "101", patientCode: "BN-000101", customerId: "1", phone: "0900000001", fullName: "Nguyễn Gia Bảo", birthYear: 1995, gender: "MALE", address: "Quận 1, TP.HCM", hasMedicalAlert: true, blacklisted: false, medicalHistory: "Dị ứng Penicillin nhẹ" },
+      { patientId: "102", patientCode: "BN-000102", customerId: "2", phone: "0900000002", fullName: "Trần Thị Hạnh", birthYear: 1990, gender: "FEMALE", address: "Quận 3, TP.HCM", hasMedicalAlert: false, blacklisted: false, medicalHistory: "" },
+    ];
+    ensureCare().patients = patients;
+    const filtered = patients.filter((p) => !kw || p.fullName.toLowerCase().includes(kw) || p.phone.includes(kw) || p.patientCode.toLowerCase().includes(kw));
+    return { items: filtered.map(({ medicalHistory, ...rest }) => rest), total: filtered.length, page: 0, size: 20 };
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/patients\/([^/]+)\/360$/, (m) => {
+    const care = ensureCare();
+    const listP = care.patients || [];
+    const p = listP.find((x) => String(x.patientId) === m[1]) || {
+      patientId: m[1], patientCode: `BN-${String(m[1]).padStart(6, "0")}`, customerId: "1",
+      phone: "0900000001", fullName: "Nguyễn Gia Bảo", birthYear: 1995, gender: "MALE",
+      address: "Quận 1, TP.HCM", hasMedicalAlert: true, medicalHistory: "Dị ứng Penicillin nhẹ", blacklisted: false,
+    };
+    return {
+      ...p,
+      reputationTier: p.blacklisted ? "RESTRICTED" : "LOYAL",
+      reputationLabel: p.blacklisted ? "Hạn chế tự đặt lịch (Blacklist)" : "Khách hàng uy tín cao",
+      activeNoShowCount: p.blacklisted ? 3 : 0,
+      appointmentCounts: { COMPLETED: 3, CONFIRMED: 1 },
+      activeOptOuts: [],
+      treatmentProgresses: [
+        { progressId: 1, patientId: Number(p.patientId) || 101, serviceId: 7, serviceName: "Niềng răng chỉnh nha", startDate: "2026-06-01", expectedEnd: "2027-06-01", currentSession: 4, totalSessions: 12, progressDisplay: "Buổi 4/12", status: "IN_PROGRESS" },
+      ],
+      treatmentRecords: [
+        { recordId: 1, appointmentId: 1001, appointmentCode: "LH-2026-001001", appointmentTime: isoAt(-7, 9), doctorId: 1, doctorName: "BS. Trần Minh", services: "Khám tổng quát & tư vấn", clinicalNote: "Ghi chú chuyên môn nội bộ", treatmentResult: "Răng sạch, sức khỏe nướu tốt", nextAppointmentDate: dateKey(new Date(Date.now() + 30 * DAY)), createdAt: isoAt(-7, 10), hasFeedback: false, feedbackToken: "DEMO-TOKEN-K9" },
+      ],
+      recentCareTasks: care.tasks.slice(0, 3),
+      recentFeedbacks: care.feedback.slice(0, 3),
+    };
+  }],
+
+  ["POST", /^\/api\/v1\/staff\/patients$/, (m, body) => {
+    const care = ensureCare();
+    care.patients = care.patients || [];
+    const pid = String(200 + care.patients.length);
+    const created = {
+      patientId: pid, patientCode: `BN-${pid.padStart(6, "0")}`, customerId: "1",
+      phone: body.phone, fullName: body.fullName, birthYear: body.birthYear, dob: body.dob || null,
+      gender: body.gender || "OTHER", address: body.address || "",
+      hasMedicalAlert: !!(body.medicalHistory && body.medicalHistory.trim()),
+      medicalHistory: body.medicalHistory || "", blacklisted: false,
+    };
+    care.patients.unshift(created);
+    save(db);
+    return created;
+  }],
+
+  ["PUT", /^\/api\/v1\/staff\/patients\/([^/]+)$/, (m, body) => {
+    const care = ensureCare();
+    care.patients = care.patients || [];
+    let p = care.patients.find((x) => String(x.patientId) === m[1]);
+    if (!p) {
+      p = { patientId: m[1], patientCode: `BN-${String(m[1]).padStart(6, "0")}`, customerId: "1", phone: "0900000001", blacklisted: false };
+      care.patients.push(p);
+    }
+    Object.assign(p, {
+      fullName: body.fullName ?? p.fullName,
+      birthYear: body.birthYear ?? p.birthYear,
+      dob: body.dob ?? p.dob,
+      gender: body.gender ?? p.gender,
+      address: body.address ?? p.address,
+      ...(body.medicalHistory !== undefined ? { medicalHistory: body.medicalHistory, hasMedicalAlert: !!String(body.medicalHistory || "").trim() } : {}),
+    });
+    save(db);
+    return p;
+  }],
+
+  ["GET", /^\/api\/v1\/customer\/patients$/, () => ([
+    {
+      patientId: 101, patientCode: "BN-000101", fullName: "Phạm Ngọc Diệp", birthYear: 1995, dob: "1995-05-12", gender: "FEMALE", address: "Quận 1, TP.HCM",
+      treatmentProgresses: [
+        { progressId: 1, patientId: 101, serviceId: 7, serviceName: "Niềng răng — chỉnh nha định kỳ", startDate: "2026-06-01", expectedEnd: "2027-06-01", currentSession: 4, totalSessions: 12, progressDisplay: "Buổi 4/12", status: "IN_PROGRESS" },
+      ],
+      visitHistory: [
+        { recordId: 1, appointmentId: 1001, appointmentCode: "LH-2026-001001", appointmentTime: isoAt(-7, 9), doctorId: 1, doctorName: "BS. Trần Minh", services: "Khám tổng quát & tư vấn", clinicalNote: null, treatmentResult: "Đã kiểm tra răng định kỳ, kết quả tốt.", nextAppointmentDate: dateKey(new Date(Date.now() + 21 * DAY)), createdAt: isoAt(-7, 10), hasFeedback: false, feedbackToken: "DEMO-TOKEN-K9" },
+      ],
+    },
+  ])],
+
+  ["POST", /^\/api\/v1\/customer\/appointments\/([^/]+)\/feedback$/, (m, body) => {
+    const alert = Number(body.rating) <= 3 || /đau|sưng|chảy máu/i.test(body.comment || "");
+    return { needsAttention: alert, message: alert ? "Cảm ơn quý khách. Phòng khám sẽ liên hệ trong 48h." : "Cảm ơn quý khách đã đánh giá." };
+  }],
+
+  ["GET", /^\/api\/v1\/public\/feedback\/([^/]+)$/, (m) => {
+    const token = decodeURIComponent(m[1]);
+    if (token === "EXPIRED" || db.usedFeedbackTokens?.[token]) {
+      throw new ApiError(410, "FEEDBACK_LINK_INVALID", "Liên kết đã được sử dụng hoặc không còn hiệu lực.");
+    }
+    return { clinicName: "Phòng khám nha khoa CHIA", hotline: "1900 1234", appointmentTime: isoAt(-1, 14), doctorName: "BS. Trần Minh", services: "Nhổ răng khôn (1 răng)" };
+  }],
+
+  ["POST", /^\/api\/v1\/public\/feedback\/([^/]+)$/, (m, body) => {
+    const token = decodeURIComponent(m[1]);
+    db.usedFeedbackTokens = db.usedFeedbackTokens || {};
+    if (db.usedFeedbackTokens[token]) throw new ApiError(410, "FEEDBACK_LINK_INVALID", "Liên kết đã được sử dụng hoặc không còn hiệu lực.");
+    db.usedFeedbackTokens[token] = true;
+    save(db);
+    const alert = Number(body.rating) <= 3 || /đau|sưng|chảy máu/i.test(body.comment || "");
+    return { needsAttention: alert, message: alert ? "Cảm ơn quý khách. Phòng khám sẽ liên hệ trong 48h." : "Cảm ơn quý khách đã đánh giá." };
+  }],
+
+  ["GET", /^\/api\/v1\/doctor\/appointments\/([^/]+)\/exam-context$/, (m) => {
+    const a = db.appointments.find((x) => x.id === m[1]) || db.appointments[0];
+    return {
+      appointmentId: a.id, appointmentCode: a.code, status: a.status, dateTime: a.start,
+      patientId: 101, patientCode: "BN-000101", patientName: a.patientName, birthYear: 1995, gender: "FEMALE",
+      hasMedicalAlert: true, medicalHistory: "Dị ứng thuốc kháng sinh nhóm Penicillin (mẫu demo)",
+      services: (a.serviceIds || ["S01"]).map((sid, idx) => {
+        const s = SERVICES.find((x) => x.id === sid) || SERVICES[0];
+        return { apptServiceId: idx + 1, serviceId: s.id, serviceName: s.name, isTemporary: false, durationSnapshot: s.duration, priceSnapshot: s.price, isPerformed: true };
+      }),
+      activeProgresses: [
+        { progressId: 1, patientId: 101, serviceId: "S07", serviceName: "Niềng răng — khám & chụp phim", startDate: "2026-06-01", expectedEnd: "2027-06-01", currentSession: 3, totalSessions: 12, progressDisplay: "Buổi 3/12", status: "IN_PROGRESS" },
+      ],
+    };
+  }],
+
+  ["POST", /^\/api\/v1\/doctor\/appointments\/([^/]+)\/complete-treatment$/, (m, body) => {
+    const a = db.appointments.find((x) => x.id === m[1]);
+    if (a) { a.status = "COMPLETED"; save(db); }
+    return {
+      recordId: 901, appointmentStatus: "COMPLETED", progressId: body.treatmentProgress ? 1 : null,
+      generatedCareTasks: [
+        { taskId: 991, taskCode: "CT-000991", taskType: "POST_VISIT_CHECK", category: "GENERAL", scheduledAt: isoAt(1, 9), slaDeadline: isoAt(3, 9) },
+      ],
+    };
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/care\/reports\/export\.csv$/, () => "\uFEFFNhom chi tieu,Chi tieu,Gia tri\r\nNo-Show,Tong su kien khong den hieu luc,2\r\nDanh gia & Phan hoi,Tong luot danh gia,3\r\n"],
+
+  ["GET", /^\/api\/v1\/manager\/audit-logs$/, () => ({
+    items: [
+      { logId: "1", actorType: "STAFF", actorStaffId: 3, actorStaffName: "Phạm Quốc Bảo", actionType: "FEEDBACK_HIDE", targetEntity: "feedback", targetId: "501", oldValue: '{"hidden":false}', newValue: '{"hidden":true,"reason":"Demo"}', ipAddress: "127.0.0.1", eventTime: isoAt(0, 10) },
+      { logId: "2", actorType: "STAFF", actorStaffId: 1, actorStaffName: "Nguyễn Thu Hằng", actionType: "CARE_TASK_CLOSE", targetEntity: "care_task", targetId: "805", oldValue: '{"status":"IN_PROGRESS"}', newValue: '{"status":"CLOSED"}', ipAddress: "127.0.0.1", eventTime: isoAt(-1, 15) },
+    ],
+    total: 2, page: 0, size: 20,
+  })],
 ];
 
 export async function mockRequest(method, path, { body, query } = {}) {

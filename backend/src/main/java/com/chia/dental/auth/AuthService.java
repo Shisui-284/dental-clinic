@@ -1,6 +1,7 @@
 package com.chia.dental.auth;
 
 import com.chia.dental.auth.AuthDtos.*;
+import com.chia.dental.care.notification.TransactionalNotificationService;
 import com.chia.dental.common.audit.AuditLogService;
 import com.chia.dental.common.exception.BusinessException;
 import com.chia.dental.entity.*;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -38,6 +40,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
+    private final TransactionalNotificationService notificationService;
 
     @Value("${app.jwt.expiration-ms:86400000}")
     private long jwtExpirationMs;
@@ -50,6 +53,9 @@ public class AuthService {
 
     @Value("${app.otp.lock-minutes:30}")
     private int otpLockMinutes;
+
+    @Value("${app.otp.resend-cooldown-seconds:60}")
+    private int otpResendCooldownSeconds;
 
     @Value("${app.otp.prototype-expose-code:true}")
     private boolean exposeOtpCode;
@@ -108,12 +114,17 @@ public class AuthService {
 
     @Transactional
     public OtpRequestResponse requestOtp(OtpRequestDto req) {
-        checkPhone(req.getPhone());
-
+        String phone = req.getPhone().trim();
         String purpose = req.getPurpose() != null ? req.getPurpose() : "BOOKING";
         OffsetDateTime now = OffsetDateTime.now(CLINIC_ZONE);
 
-        var latestOpt = otpRequestRepository.findTopByPhoneAndPurposeOrderByCreatedAtDesc(req.getPhone(), purpose);
+        // Cho phép khách bị Blacklist vẫn xác thực OTP để xem / đổi / hủy lịch đã có tại màn K7 (SRS UC-DL-06, 5.3.5 mục 2).
+        // Việc chặn đặt lịch mới đã được thực hiện ở checkPhone (K1) và createCustomerAppointment (POST /customer/appointments).
+        Long existingCustomerId = customerRepository.findByPhone(phone)
+                .map(Customer::getCustomerId)
+                .orElse(null);
+
+        var latestOpt = otpRequestRepository.findTopByPhoneAndPurposeOrderByCreatedAtDesc(phone, purpose);
         if (latestOpt.isPresent()) {
             OtpRequest latest = latestOpt.get();
             if (latest.getLockedUntil() != null && latest.getLockedUntil().isAfter(now)) {
@@ -123,11 +134,26 @@ public class AuthService {
                         HttpStatus.TOO_MANY_REQUESTS
                 );
             }
+            if (!Boolean.TRUE.equals(latest.getIsUsed())
+                    && latest.getExpiredAt() != null
+                    && latest.getExpiredAt().isAfter(now)
+                    && latest.getCreatedAt() != null
+                    && otpResendCooldownSeconds > 0) {
+                OffsetDateTime nextAllowed = latest.getCreatedAt().plusSeconds(otpResendCooldownSeconds);
+                if (nextAllowed.isAfter(now)) {
+                    long waitSeconds = Math.max(1, Duration.between(now, nextAllowed).toSeconds());
+                    throw new BusinessException(
+                            "OTP_RESEND_COOLDOWN",
+                            "Vui lòng chờ " + waitSeconds + " giây trước khi yêu cầu gửi lại mã OTP.",
+                            HttpStatus.TOO_MANY_REQUESTS
+                    );
+                }
+            }
         }
 
         String rawOtp = String.format("%06d", RANDOM.nextInt(1_000_000));
         OtpRequest entity = OtpRequest.builder()
-                .phone(req.getPhone())
+                .phone(phone)
                 .otpHash(passwordEncoder.encode(rawOtp))
                 .purpose(purpose)
                 .createdAt(now)
@@ -137,10 +163,10 @@ public class AuthService {
                 .build();
         otpRequestRepository.save(entity);
 
-        log.info("[OTP-PROTOTYPE] Gửi OTP giả lập tới SĐT {}: {}", req.getPhone(), rawOtp);
+        notificationService.sendOtp(phone, existingCustomerId, rawOtp, otpExpireMinutes);
 
         return OtpRequestResponse.builder()
-                .phone(req.getPhone())
+                .phone(phone)
                 .purpose(purpose)
                 .expireMinutes(otpExpireMinutes)
                 .prototypeOtp(exposeOtpCode ? rawOtp : null)
@@ -207,14 +233,6 @@ public class AuthService {
                     .build());
         }
 
-        if (Boolean.TRUE.equals(customer.getIsBlacklisted())) {
-            throw new BusinessException(
-                    "CUSTOMER_BLACKLISTED",
-                    "Số điện thoại đang bị hạn chế tự đặt lịch trực tuyến. Vui lòng liên hệ hotline " + CLINIC_HOTLINE + ".",
-                    HttpStatus.FORBIDDEN
-            );
-        }
-
         // Ghi nhận nhật ký đồng ý xử lý dữ liệu cá nhân (bảng consent - Màn K5 / NFR-03)
         if (req.getConsent() != null || isNewCustomer) {
             ConsentInputDto c = req.getConsent() != null ? req.getConsent() : new ConsentInputDto();
@@ -242,7 +260,7 @@ public class AuthService {
                 .phone(customer.getPhone())
                 .fullName("Khách hàng " + customer.getPhone())
                 .role("CUSTOMER")
-                .isBlacklisted(false)
+                .isBlacklisted(Boolean.TRUE.equals(customer.getIsBlacklisted()))
                 .build();
     }
 
