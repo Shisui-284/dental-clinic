@@ -1,57 +1,86 @@
-/** N1 — Đăng nhập nhân sự (5.2 §11: không lộ tài khoản tồn tại, cảnh báo Caps Lock, điều hướng về Dashboard N2 theo vai trò). */
+/** N1 — Đăng nhập nhân sự (5.2 §11 · Modern Editorial Clinical Split) */
 import { api } from "../api/index.js";
 import { setStaffLogin } from "../core/session.js";
 import { navigate } from "../core/router.js";
 import { esc, toast } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { config, isMock } from "../config.js";
 
 export default {
   id: "login",
   title: "Đăng nhập nhân sự",
   standalone: true,
-  async render(ctx) {
+  async render() {
     const demoPw = isMock() ? "demo1234" : "123456";
     return `
       <div class="login-split">
-        <div class="login-brand-col" style="background:linear-gradient(135deg,#0F766E,#115E59);color:#fff;padding:64px;display:flex;flex-direction:column;justify-content:space-between">
-          <div>
-            <div class="row" style="gap:12px">
-              <div class="mark" style="width:44px;height:44px;border-radius:12px;background:#fff;color:#0F766E;display:grid;place-items:center;font-weight:800">CH</div>
-              <div style="font-size:18px;font-weight:700">${esc(config.clinicName)}</div>
+        <div class="login-brand-col">
+          <img class="login-hero-img" src="assets/img/hero-dental.jpg" alt="">
+          <div class="row" style="gap:12px">
+            <div class="mark" style="width:42px;height:42px;border-radius:13px;background:var(--lime);color:var(--obsidian);display:grid;place-items:center;box-shadow:0 6px 18px rgba(196,240,66,.3)">${ico("tooth", 22)}</div>
+            <div>
+              <div style="font-size:17px;font-weight:800;letter-spacing:-0.02em">${esc(config.clinicName)}</div>
+              <div style="font-size:12px;color:#CCFBF1">Clinical Operations &amp; Care Suite</div>
             </div>
-            <h1 style="color:#fff;font-size:32px;margin-top:48px;max-width:520px">Cổng quản trị &amp; vận hành phòng khám</h1>
-            <p style="color:#CCFBF1;max-width:520px;margin-top:10px">Hệ thống phân quyền RBAC theo vai trò: Lễ tân (L1–L6), Bác sĩ (B1–B2) và Quản lý phòng khám (Q1–Q5).</p>
           </div>
-          <div style="font-size:12.5px;color:#99F6E4">CHIA Dental Clinic · Xác thực JWT + RBAC · Desktop 1440×900</div>
+
+          <div style="margin:auto 0;padding:28px 0">
+            <div class="hero-eyebrow">${ico("shieldLock", 13)} Xác thực JWT · Phân quyền RBAC</div>
+            <h1 style="color:#fff;font-size:34px;line-height:1.18;max-width:500px;margin-bottom:14px">
+              Cổng điều hành &amp; chăm sóc lâm sàng tập trung
+            </h1>
+            <p style="color:rgba(255,255,255,.82);max-width:480px;font-size:14.5px;margin-bottom:22px">
+              Tự động điều hướng theo vai trò sau đăng nhập với phân tách dữ liệu chặt chẽ giữa Lễ tân, Bác sĩ và Quản lý phòng khám.
+            </p>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);font-size:12.5px">${ico("calendarCheck", 14)} Lễ tân (L1–L6)</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);font-size:12.5px">${ico("stethoscope", 14)} Bác sĩ (B1–B2)</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);font-size:12.5px">${ico("chart", 14)} Quản lý (Q1–Q5)</span>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:space-between;font-size:12px;color:#99F6E4">
+            <span>${esc(config.clinicName)} · Bảo mật AES-256 &amp; Audit Log</span>
+            <span>Desktop 1440×900</span>
+          </div>
         </div>
-        <div class="login-form-col" style="padding:64px 56px;display:flex;flex-direction:column;justify-content:center">
-          <h2 style="font-size:22px">Đăng nhập nhân sự</h2>
-          <p class="muted small">Sử dụng tài khoản nội bộ do Quản lý phòng khám cấp.</p>
-          <form data-form style="margin-top:18px">
-            <label class="field"><span class="lbl">Tên đăng nhập <span class="req">*</span></span>
-              <input type="text" name="username" autocomplete="username" placeholder="letan01 / bacsi01 / quanly01" autofocus>
-            </label>
-            <label class="field"><span class="lbl">Mật khẩu <span class="req">*</span></span>
-              <input type="password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu">
-              <div class="err hidden" data-capslock role="status">⚠ Phím Caps Lock đang bật — chú ý chữ hoa/thường.</div>
-            </label>
-            <div class="banner danger hidden" data-err role="alert"></div>
-            <button class="btn primary block" type="submit">Đăng nhập</button>
-          </form>
-          <div class="row" style="margin-top:14px;gap:6px;flex-wrap:wrap">
-            <span class="small muted">Điền nhanh:</span>
-            <button type="button" class="chip" data-quick="letan01">Lễ tân (letan01)</button>
-            <button type="button" class="chip" data-quick="bacsi01">Bác sĩ (bacsi01)</button>
-            <button type="button" class="chip" data-quick="quanly01">Quản lý (quanly01)</button>
-          </div>
-          <div class="row" style="margin-top:16px">
-            <span class="small muted">Quên mật khẩu hoặc bị khóa? Liên hệ Quản lý.</span>
-            <a class="small right" href="#/k1">← Về cổng khách hàng</a>
-          </div>
-          <div class="banner info small" style="margin-top:18px">
-            <span class="b-ico">ℹ</span>
-            <div>Tài khoản mẫu (mật khẩu <b>${demoPw}</b>): <b>letan01</b> (Lễ tân) · <b>bacsi01</b> (Bác sĩ) · <b>quanly01</b> (Quản lý)
-            ${isMock() ? " · <i>Chế độ Mock</i>" : " · <i>Chế độ Live API</i>"}</div>
+
+        <div class="login-form-col">
+          <div style="max-width:420px;width:100%;margin:0 auto">
+            <div class="row" style="justify-content:space-between;margin-bottom:20px">
+              <span class="badge" style="background:var(--teal-50);color:var(--primary);border-color:#99F6E4">${ico("shield", 12)} Cổng nhân sự nội bộ</span>
+              <a class="small" href="#/k1" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px">${ico("arrowLeft", 13)} Cổng khách hàng</a>
+            </div>
+            <h2 style="font-size:24px;margin-bottom:4px">Đăng nhập hệ thống</h2>
+            <p class="muted small">Sử dụng tài khoản nội bộ do Quản lý phòng khám cấp.</p>
+
+            <form data-form style="margin-top:20px">
+              <label class="field"><span class="lbl">Tên đăng nhập <span class="req">*</span></span>
+                <input type="text" name="username" autocomplete="username" placeholder="letan01 / bacsi01 / quanly01" autofocus>
+              </label>
+              <label class="field"><span class="lbl">Mật khẩu <span class="req">*</span></span>
+                <input type="password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu">
+                <div class="err hidden" data-capslock role="status">${ico("alert", 14)} Phím Caps Lock đang bật — chú ý chữ hoa/thường.</div>
+              </label>
+              <div class="banner danger hidden" data-err role="alert"></div>
+              <button class="btn primary block" type="submit" style="margin-top:6px">Đăng nhập ${ico("arrowRight", 15)}</button>
+            </form>
+
+            <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+              <div class="small muted" style="margin-bottom:8px">Điền nhanh tài khoản thử nghiệm:</div>
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                <button type="button" class="chip" data-quick="letan01">${ico("users", 13)} Lễ tân (letan01)</button>
+                <button type="button" class="chip" data-quick="bacsi01">${ico("stethoscope", 13)} Bác sĩ (bacsi01)</button>
+                <button type="button" class="chip" data-quick="quanly01">${ico("shield", 13)} Quản lý (quanly01)</button>
+              </div>
+            </div>
+
+            <div class="banner info small" style="margin-top:16px;margin-bottom:0">
+              <span class="b-ico">${ico("info", 16)}</span>
+              <div>Tài khoản mẫu (mật khẩu <b>${demoPw}</b>): <b>letan01</b> · <b>bacsi01</b> · <b>quanly01</b>
+              ${isMock() ? " · <i>Chế độ Mock</i>" : " · <i>Chế độ Live API</i>"}
+              <div class="muted" style="margin-top:3px">Quên mật khẩu hoặc bị khóa? Liên hệ Quản lý phòng khám.</div></div>
+            </div>
           </div>
         </div>
       </div>`;
@@ -64,7 +93,6 @@ export default {
     const err = root.querySelector("[data-err]");
     const demoPw = isMock() ? "demo1234" : "123456";
 
-    // Cảnh báo Caps Lock (5.2 §11 N1)
     const checkCaps = (e) => {
       if (typeof e.getModifierState === "function") {
         capsWarn.classList.toggle("hidden", !e.getModifierState("CapsLock"));
@@ -92,6 +120,7 @@ export default {
         return;
       }
       const btn = form.querySelector("button[type=submit]");
+      const defaultHtml = `Đăng nhập ${ico("arrowRight", 15)}`;
       btn.disabled = true;
       btn.textContent = "Đang đăng nhập...";
       try {
@@ -111,7 +140,7 @@ export default {
         err.textContent = ex.message || "Tên đăng nhập hoặc mật khẩu không chính xác.";
         err.classList.remove("hidden");
         btn.disabled = false;
-        btn.textContent = "Đăng nhập";
+        btn.innerHTML = defaultHtml;
       }
     });
     return null;

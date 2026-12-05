@@ -2,6 +2,7 @@
 import { api } from "../api/index.js";
 import { navigate } from "../core/router.js";
 import { esc } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { fmtDateTime } from "../core/format.js";
 import { config, isMock } from "../config.js";
 
@@ -142,7 +143,7 @@ export default {
         const res = await api.submitPublicFeedback(token, { rating, comment: commentEl.value.trim() });
         box.innerHTML = `
           <div class="result-hero" style="padding:18px 0">
-            <div class="icon">✓</div>
+            <div class="icon">${ico("checkCircle", 30)}</div>
             <h1>Cảm ơn quý khách đã gửi đánh giá!</h1>
             <p class="muted">${esc(res?.message || "Phòng khám đã ghi nhận ý kiến của quý khách.")}</p>
             ${res?.needsAttention

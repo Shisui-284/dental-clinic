@@ -2,6 +2,7 @@
 import { api } from "../api/index.js";
 import { hasStaffRole } from "../core/session.js";
 import { esc, toast, drawer, confirmDanger, ticker, todayKey } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { fmtDate, fmtTime, fmtRange, statusTag, sourceLabel, money, statusMeta, shortPhone } from "../core/format.js";
 
 export default {
@@ -64,7 +65,7 @@ export default {
         <label class="row small">Ngày <input type="date" value="${esc(date)}" data-date style="width:160px;height:36px"></label>
       </div>
 
-      ${readOnly ? `<div class="banner info"><span class="b-ico">👁️</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ theo dõi điều phối trong ngày; thao tác Đã đến / Không đến / Đổi / Hủy thuộc vai trò Lễ tân.</div></div>` : ""}
+      ${readOnly ? `<div class="banner info"><span class="b-ico">${ico("eye", 17)}</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ theo dõi điều phối trong ngày; thao tác Đã đến / Không đến / Đổi / Hủy thuộc vai trò Lễ tân.</div></div>` : ""}
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
       ${leaves.length ? `<div class="banner danger"><b>${leaves.length} bác sĩ có lịch nghỉ trong ngày:</b>
         ${leaves.map((l) => esc(l.doctorName)).join(", ")}. Các lịch bị ảnh hưởng <b>không tự hủy/dời</b> — lễ tân liên hệ khách đổi lịch.</div>` : ""}

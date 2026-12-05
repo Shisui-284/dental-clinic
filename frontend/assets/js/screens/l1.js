@@ -2,6 +2,7 @@
 import { api } from "../api/index.js";
 import { hasStaffRole } from "../core/session.js";
 import { esc, toast, drawer, confirmDanger, ticker } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { fmtDate, fmtTime, fmtRange, countdown, shortPhone, sourceLabel, money } from "../core/format.js";
 import { isMock } from "../config.js";
 
@@ -36,7 +37,7 @@ export default {
         ${!readOnly ? `<a class="btn sm" href="#/l2">+ Tạo lịch</a>` : ""}
       </div>
 
-      ${readOnly ? `<div class="banner info"><span class="b-ico">👁️</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ xem danh sách lịch chờ duyệt; thao tác duyệt/từ chối thuộc vai trò Lễ tân.</div></div>` : ""}
+      ${readOnly ? `<div class="banner info"><span class="b-ico">${ico("eye", 17)}</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ xem danh sách lịch chờ duyệt; thao tác duyệt/từ chối thuộc vai trò Lễ tân.</div></div>` : ""}
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
       ${items.some((a) => a.holdUntil && new Date(a.holdUntil) < new Date()) ? `<div class="banner danger"><b>Có lịch đã hết hạn giữ chỗ.</b> Cần từ chối và liên hệ khách hẹn lại.</div>` : ""}
 

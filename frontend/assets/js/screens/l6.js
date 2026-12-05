@@ -1,6 +1,7 @@
 /** L6 — Phản hồi & khiếu nại CSKH (lễ tân/quản lý). */
 import { api } from "../api/index.js";
 import { esc, toast, drawer, pager } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { fmtDateTime } from "../core/format.js";
 import { hasStaffRole } from "../core/session.js";
 
@@ -61,7 +62,7 @@ export default {
         ${!manager ? `<button class="btn sm primary" data-new-complaint>+ Ghi nhận khiếu nại</button>` : ""}
       </div>
 
-      ${manager ? `<div class="banner info"><span class="b-ico">🛡️</span><div><b>Chế độ giám sát Quản lý:</b> Bạn có quyền xem toàn bộ phản hồi/khiếu nại và thực hiện <b>Ẩn/Hiện nội dung</b> kèm lý do bắt buộc (không xóa vật lý, ghi Audit Log).</div></div>` : ""}
+      ${manager ? `<div class="banner info"><span class="b-ico">${ico("shield", 17)}</span><div><b>Chế độ giám sát Quản lý:</b> Bạn có quyền xem toàn bộ phản hồi/khiếu nại và thực hiện <b>Ẩn/Hiện nội dung</b> kèm lý do bắt buộc (không xóa vật lý, ghi Audit Log).</div></div>` : ""}
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
 
       ${dashboard ? `<div class="kpi">

@@ -3,6 +3,7 @@ import { api } from "../api/index.js";
 import { saveScreenFilters, getScreenFilters } from "../core/session.js";
 import { esc, toast, drawer, confirmSheet, emptyState, errorState, setFieldError, clearFieldErrors } from "../core/ui.js";
 import { fmtDate, money } from "../core/format.js";
+import { ico } from "../core/icons.js";
 
 const CONFIG_LABELS = {
   clinic_open_time: { label: "Giờ mở cửa phòng khám (HH:mm)", type: "time" },
@@ -199,7 +200,7 @@ export default {
 
 function renderServices(services) {
   if (!services.length) {
-    return emptyState({ icon: "🦷", title: "Chưa có dịch vụ nào", text: "Thêm dịch vụ nha khoa để khách hàng có thể đặt lịch.", ctaLabel: "+ Thêm dịch vụ", ctaAttr: "data-add-service" });
+    return emptyState({ icon: "tooth", title: "Chưa có dịch vụ nào", text: "Thêm dịch vụ nha khoa để khách hàng có thể đặt lịch.", ctaLabel: "+ Thêm dịch vụ", ctaAttr: "data-add-service" });
   }
   return `
     <div class="card" style="padding:0;overflow:hidden">
@@ -213,8 +214,8 @@ function renderServices(services) {
               <td>${s.price != null ? money(s.price) : '<span class="muted">Liên hệ</span>'}</td>
               <td class="small">${s.followupCycleDays ? `${s.followupCycleDays} ngày` : "—"}</td>
               <td>${s.isActive
-                ? `<span class="tag done"><span class="tag-ico">✔</span>Đang hoạt động</span>`
-                : `<span class="tag cancelled"><span class="tag-ico">✕</span>Ngừng hoạt động</span>`}</td>
+                ? `<span class="tag done"><span class="tag-ico">${ico("check", 12)}</span>Đang hoạt động</span>`
+                : `<span class="tag cancelled"><span class="tag-ico">${ico("x", 12)}</span>Ngừng hoạt động</span>`}</td>
               <td class="nowrap">
                 <button type="button" class="btn sm" data-edit-service="${esc(s.serviceId)}">Sửa</button>
                 <button type="button" class="btn sm ${s.isActive ? "danger" : "secondary"}" data-toggle-service="${esc(s.serviceId)}" data-active="${s.isActive ? "1" : "0"}">
@@ -230,7 +231,7 @@ function renderServices(services) {
 
 function renderConfigs(configs) {
   return `
-    <div class="banner info"><span class="b-ico">ℹ</span><div>Khóa bí mật (JWT Secret, AES-256 Key, Zalo/SMS API Key) được nạp từ biến môi trường máy chủ, không lưu hay hiển thị tại đây.</div></div>
+    <div class="banner info"><span class="b-ico">${ico("info", 17)}</span><div>Khóa bí mật (JWT Secret, AES-256 Key, Zalo/SMS API Key) được nạp từ biến môi trường máy chủ, không lưu hay hiển thị tại đây.</div></div>
     <div class="card">
       <form data-config-form>
         <div class="grid-2">
@@ -258,7 +259,7 @@ function renderConfigs(configs) {
 
 function renderHolidays(holidays) {
   if (!holidays.length) {
-    return emptyState({ icon: "📅", title: "Chưa có ngày nghỉ lễ", text: "Thêm ngày nghỉ lễ để hệ thống tự động chặn lịch đặt vào ngày nghỉ.", ctaLabel: "+ Thêm ngày lễ", ctaAttr: "data-add-holiday" });
+    return emptyState({ icon: "calendar", title: "Chưa có ngày nghỉ lễ", text: "Thêm ngày nghỉ lễ để hệ thống tự động chặn lịch đặt vào ngày nghỉ.", ctaLabel: "+ Thêm ngày lễ", ctaAttr: "data-add-holiday" });
   }
   return `
     <div class="card" style="padding:0;overflow:hidden">
@@ -281,7 +282,7 @@ function renderHolidays(holidays) {
 
 function renderChairs(chairs) {
   if (!chairs.length) {
-    return emptyState({ icon: "💺", title: "Chưa có ghế nha nào", text: "Thêm ghế nha để hệ thống phân bổ khung giờ trống.", ctaLabel: "+ Thêm ghế nha", ctaAttr: "data-add-chair" });
+    return emptyState({ icon: "settings", title: "Chưa có ghế nha nào", text: "Thêm ghế nha để hệ thống phân bổ khung giờ trống.", ctaLabel: "+ Thêm ghế nha", ctaAttr: "data-add-chair" });
   }
   return `
     <div class="card" style="padding:0;overflow:hidden">
@@ -292,8 +293,8 @@ function renderChairs(chairs) {
             ${chairs.map((c) => `<tr>
               <td><b>${esc(c.chairName)}</b></td>
               <td>${c.status === "ACTIVE"
-                ? `<span class="tag done"><span class="tag-ico">✔</span>Đang hoạt động (ACTIVE)</span>`
-                : `<span class="tag pending"><span class="tag-ico">⏳</span>Bảo trì (MAINTENANCE)</span>`}</td>
+                ? `<span class="tag done"><span class="tag-ico">${ico("check", 12)}</span>Đang hoạt động (ACTIVE)</span>`
+                : `<span class="tag pending"><span class="tag-ico">${ico("clock", 12)}</span>Bảo trì (MAINTENANCE)</span>`}</td>
               <td class="nowrap" style="text-align:right">
                 <button type="button" class="btn sm" data-edit-chair="${esc(c.chairId)}">Cập nhật</button>
               </td>

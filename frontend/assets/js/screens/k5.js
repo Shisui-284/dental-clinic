@@ -3,6 +3,7 @@ import { api } from "../api/index.js";
 import { getDraft, setDraft, setCustomerAuth, session, setCustomerPhone } from "../core/session.js";
 import { navigate } from "../core/router.js";
 import { esc, toast, ticker, modal } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { fmtDate, fmtTime, fmtRange, money } from "../core/format.js";
 import { config } from "../config.js";
 
@@ -29,7 +30,7 @@ export default {
         <section class="card pad-lg">
           <h2>${hasActiveOtpSession ? "Xác nhận đặt lịch & Đồng ý dữ liệu" : "Xác thực số điện thoại"}</h2>
           ${hasActiveOtpSession
-            ? `<div class="banner ok"><span class="b-ico">✔</span><div>Phiên OTP cho số <b>${esc(phone)}</b> vẫn còn hiệu lực — bạn không cần nhập lại mã OTP. Vui lòng kiểm tra thông tin và đồng ý xử lý dữ liệu để hoàn tất.</div></div>`
+            ? `<div class="banner ok"><span class="b-ico">${ico("checkCircle", 17)}</span><div>Phiên OTP cho số <b>${esc(phone)}</b> vẫn còn hiệu lực — bạn không cần nhập lại mã OTP. Vui lòng kiểm tra thông tin và đồng ý xử lý dữ liệu để hoàn tất.</div></div>`
             : `<p class="muted small">Mã OTP 6 chữ số đã gửi tới <b>${esc(phone)}</b> qua Zalo ZNS/SMS. Mã hết hạn sau 5 phút.</p>`}
 
           <form data-form data-skip-otp="${hasActiveOtpSession ? "1" : "0"}" style="max-width:520px">

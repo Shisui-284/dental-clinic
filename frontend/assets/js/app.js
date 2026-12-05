@@ -15,6 +15,7 @@ import {
 } from "./core/session.js";
 import { registerHttpHandlers } from "./core/http.js";
 import { esc, el, toast, drawer, setFieldError, clearFieldErrors } from "./core/ui.js";
+import { ico } from "./core/icons.js";
 import { config, updateConfig, isMock } from "./config.js";
 import { resetMockData } from "./core/mock.js";
 import { api } from "./api/index.js";
@@ -94,7 +95,7 @@ function showNetworkBanner(message) {
   if (document.getElementById("global-net-banner")) return;
   const bar = el(`
     <div id="global-net-banner" class="net-banner" role="alert">
-      <span>⚠ ${esc(message || "Không kết nối được. Dữ liệu bạn nhập vẫn được giữ.")}</span>
+      <span class="row" style="gap:6px">${ico("alert", 16)} ${esc(message || "Không kết nối được. Dữ liệu bạn nhập vẫn được giữ.")}</span>
       <button type="button" class="btn sm" data-net-retry>Thử lại</button>
       <button type="button" class="btn sm ghost" data-net-dismiss style="color:#7F1D1D">Đóng</button>
     </div>`);
@@ -239,17 +240,17 @@ async function hydrateTopbarBell(root) {
     const role = session.staff.role;
     const rows = [];
     if (role === "DOCTOR") {
-      if (d.myMedicalSupportTasks > 0) rows.push({ label: `🩺 ${d.myMedicalSupportTasks} yêu cầu CSKH cần hỗ trợ chuyên môn`, href: "#/b2?tab=support" });
-      if (d.myCheckedInWaiting > 0) rows.push({ label: `● ${d.myCheckedInWaiting} bệnh nhân đã đến chờ khám`, href: "#/b2" });
-      if (d.myAlertFeedbacks > 0) rows.push({ label: `🚨 ${d.myAlertFeedbacks} phản hồi cần chú ý`, href: "#/n2" });
+      if (d.myMedicalSupportTasks > 0) rows.push({ icon: "stethoscope", label: `${d.myMedicalSupportTasks} yêu cầu CSKH cần hỗ trợ chuyên môn`, href: "#/b2?tab=support" });
+      if (d.myCheckedInWaiting > 0) rows.push({ icon: "clock", label: `${d.myCheckedInWaiting} bệnh nhân đã đến chờ khám`, href: "#/b2" });
+      if (d.myAlertFeedbacks > 0) rows.push({ icon: "alert", label: `${d.myAlertFeedbacks} phản hồi cần chú ý`, href: "#/n2" });
     } else {
-      if (d.leaveConflictCount > 0) rows.push({ label: `🚨 ${d.leaveConflictCount} lịch hẹn trùng ca nghỉ bác sĩ`, href: "#/l3" });
-      if (d.overdueCareTasks > 0) rows.push({ label: `⏰ ${d.overdueCareTasks} công việc CSKH quá hạn SLA 48h`, href: role === "MANAGER" ? "#/q5" : "#/l5?overdue=1" });
-      if (d.openComplaints > 0) rows.push({ label: `⚠ ${d.openComplaints} khiếu nại đang mở cần xử lý`, href: "#/l6?tab=complaints" });
-      if (role === "MANAGER" && d.pendingLeaveRequests > 0) rows.push({ label: `🏖️ ${d.pendingLeaveRequests} đơn xin nghỉ bác sĩ chờ duyệt`, href: "#/q1" });
+      if (d.leaveConflictCount > 0) rows.push({ icon: "alert", label: `${d.leaveConflictCount} lịch hẹn trùng ca nghỉ bác sĩ`, href: "#/l3" });
+      if (d.overdueCareTasks > 0) rows.push({ icon: "clock", label: `${d.overdueCareTasks} công việc CSKH quá hạn SLA 48h`, href: role === "MANAGER" ? "#/q5" : "#/l5?overdue=1" });
+      if (d.openComplaints > 0) rows.push({ icon: "alertCircle", label: `${d.openComplaints} khiếu nại đang mở cần xử lý`, href: "#/l6?tab=complaints" });
+      if (role === "MANAGER" && d.pendingLeaveRequests > 0) rows.push({ icon: "umbrella", label: `${d.pendingLeaveRequests} đơn xin nghỉ bác sĩ chờ duyệt`, href: "#/q1" });
     }
     listEl.innerHTML = rows.length
-      ? rows.map((r) => `<a class="bell-item" href="${r.href}"><span>${esc(r.label)}</span><span>→</span></a>`).join("")
+      ? rows.map((r) => `<a class="bell-item" href="${r.href}"><span class="row" style="gap:8px">${ico(r.icon, 15)}<span>${esc(r.label)}</span></span>${ico("arrowRight", 13)}</a>`).join("")
       : `<div class="small muted" style="padding:8px 4px">Không có cảnh báo khẩn cấp nào.</div>`;
   } catch {
     listEl.innerHTML = `<div class="small muted" style="padding:8px 4px">Không tải được cảnh báo.</div>`;
@@ -458,8 +459,8 @@ function bindStaffShellEvents(root, title) {
       const next = !isSidebarCollapsed();
       setSidebarCollapsed(next);
       root.querySelector("#staff-shell")?.classList.toggle("collapsed", next);
-      toggleBtn.textContent = next ? "»" : "«";
       toggleBtn.title = next ? "Mở rộng menu" : "Thu gọn menu";
+      toggleBtn.setAttribute("aria-expanded", String(!next));
     };
   }
 

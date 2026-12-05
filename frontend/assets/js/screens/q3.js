@@ -3,6 +3,7 @@ import { api } from "../api/index.js";
 import { session, saveScreenFilters, getScreenFilters } from "../core/session.js";
 import { esc, toast, drawer, confirmSheet, emptyState, errorState, setFieldError, clearFieldErrors } from "../core/ui.js";
 import { roleLabel, shortPhone } from "../core/format.js";
+import { ico } from "../core/icons.js";
 
 const ROLES = ["MANAGER", "RECEPTIONIST", "DOCTOR"];
 
@@ -182,10 +183,10 @@ function renderAccountsTab(accounts, { roleFilter, statusFilter, qFilter }) {
                   <td><b class="mono">${esc(s.username)}</b>${isMe ? ' <span class="badge">Bạn</span>' : ""}</td>
                   <td><b>${esc(s.fullName)}</b></td>
                   <td class="small"><div>${esc(s.email)}</div><div class="muted">${esc(shortPhone(s.phone))}</div></td>
-                  <td><span class="tag confirmed"><span class="tag-ico">●</span>${esc(roleLabel(s.roleName))}</span></td>
+                  <td><span class="tag confirmed"><span class="tag-ico">${ico("shield", 12)}</span>${esc(roleLabel(s.roleName))}</span></td>
                   <td>${s.status
-                    ? `<span class="tag done"><span class="tag-ico">✔</span>Hoạt động</span>`
-                    : `<span class="tag noshow"><span class="tag-ico">✕</span>Đã khóa</span>`}</td>
+                    ? `<span class="tag done"><span class="tag-ico">${ico("check", 12)}</span>Hoạt động</span>`
+                    : `<span class="tag noshow"><span class="tag-ico">${ico("x", 12)}</span>Đã khóa</span>`}</td>
                   <td class="nowrap">
                     <button type="button" class="btn sm" data-edit-staff="${esc(s.staffId)}">Sửa</button>
                     <button type="button" class="btn sm ${s.status ? "danger" : "secondary"}" data-toggle-lock="${esc(s.staffId)}" data-username="${esc(s.username)}" data-active="${s.status ? "1" : "0"}" ${isMe && s.status ? "disabled title='Không thể tự khóa bản thân'" : ""}>
@@ -197,20 +198,20 @@ function renderAccountsTab(accounts, { roleFilter, statusFilter, qFilter }) {
             </tbody>
           </table>
         </div>`
-        : emptyState({ icon: "👥", title: "Chưa có tài khoản nhân sự phù hợp", text: "Thử xóa bộ lọc hoặc tạo tài khoản nhân sự mới.", ctaLabel: "+ Tạo tài khoản", ctaAttr: "data-create-staff" })}
+        : emptyState({ icon: "users", title: "Chưa có tài khoản nhân sự phù hợp", text: "Thử xóa bộ lọc hoặc tạo tài khoản nhân sự mới.", ctaLabel: "+ Tạo tài khoản", ctaAttr: "data-create-staff" })}
     </div>`;
 }
 
 function renderRolesTab(matrix) {
   if (!matrix || !matrix.roles) {
-    return emptyState({ icon: "🔐", title: "Chưa tải được ma trận phân quyền", text: "Vui lòng thử lại." });
+    return emptyState({ icon: "shieldLock", title: "Chưa tải được ma trận phân quyền", text: "Vui lòng thử lại." });
   }
   const catalog = matrix.permissionCatalog || {};
   const permKeys = Object.keys(catalog);
   const roleMap = Object.fromEntries((matrix.roles || []).map((r) => [r.roleName, r.permissions || {}]));
 
   return `
-    <div class="banner info"><span class="b-ico">ℹ</span><div>Thay đổi ma trận quyền JSONB có hiệu lực tức thì trên các yêu cầu API tiếp theo và tự động lưu vào <b>audit_log</b>. Ví dụ: bật <code>leave.approve</code> cho Lễ tân để cho phép duyệt đơn nghỉ bác sĩ ở màn Q1.</div></div>
+    <div class="banner info"><span class="b-ico">${ico("info", 17)}</span><div>Thay đổi ma trận quyền JSONB có hiệu lực tức thì trên các yêu cầu API tiếp theo và tự động lưu vào <b>audit_log</b>. Ví dụ: bật <code>leave.approve</code> cho Lễ tân để cho phép duyệt đơn nghỉ bác sĩ ở màn Q1.</div></div>
     <div class="card" style="padding:0;overflow:hidden">
       <div class="table-wrap">
         <table class="table">

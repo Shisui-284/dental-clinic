@@ -2,6 +2,7 @@
 import { api } from "../api/index.js";
 import { getDraft, session, clearDraft } from "../core/session.js";
 import { esc, toast, ticker } from "../core/ui.js";
+import { ico } from "../core/icons.js";
 import { fmtDate, fmtRange, statusTag, countdown, money } from "../core/format.js";
 import { config } from "../config.js";
 
@@ -32,7 +33,7 @@ export default {
       <div class="cust-grid">
         <section class="card pad-lg">
           <div class="result-hero">
-            <div class="icon">✓</div>
+            <div class="icon">${ico("checkCircle", 30)}</div>
             <h1>Đã gửi yêu cầu đặt lịch</h1>
             <p class="muted">Lễ tân sẽ xác nhận trước hạn giữ chỗ. <b>Chờ xác nhận chưa phải lịch đã chốt.</b></p>
             <div style="margin-top:8px">${statusTag(appt.status)}</div>

@@ -146,9 +146,9 @@ export default {
                       </td>
                     </tr>`).join("")}
                   </tbody>
-                </table>` : emptyState({ icon: "📋", title: "Chưa phát sinh dữ liệu điều trị", text: "Hồ sơ này chưa có buổi khám nào hoàn tất.", ctaLabel: "Đặt lịch khám", ctaHref: "#/k1" })}
+                </table>` : emptyState({ icon: "fileText", title: "Chưa phát sinh dữ liệu điều trị", text: "Hồ sơ này chưa có buổi khám nào hoàn tất.", ctaLabel: "Đặt lịch khám", ctaHref: "#/k1" })}
             </div>`).join("")
-            : emptyState({ icon: "📋", title: "Chưa phát sinh dữ liệu điều trị", text: "Chưa có hồ sơ bệnh nhân nào gắn với số điện thoại này.", ctaLabel: "Đặt lịch khám ngay", ctaHref: "#/k1" })}
+            : emptyState({ icon: "fileText", title: "Chưa phát sinh dữ liệu điều trị", text: "Chưa có hồ sơ bệnh nhân nào gắn với số điện thoại này.", ctaLabel: "Đặt lịch khám ngay", ctaHref: "#/k1" })}
         </section>
       </div>`;
   },

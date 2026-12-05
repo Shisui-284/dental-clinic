@@ -1,5 +1,6 @@
-/** Bộ component & helper UI dùng chung chuẩn mục 5.2 (StatusChip, AlertBanner, EmptyState, ErrorState, Skeleton, ConfirmSheet, Drawer, Toast). */
+/** Bộ component & helper UI dùng chung chuẩn mục 5.2 sử dụng SVG icon sắc nét. */
 import { dateKey } from "./format.js";
+import { ico } from "./icons.js";
 
 export function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,8 +30,8 @@ export function on(root, evt, sel, fn) {
 export function toast(message, kind = "") {
   const root = document.getElementById("toast-root");
   if (!root) return;
-  const icon = kind === "ok" ? "✔ " : kind === "err" ? "⚠ " : kind === "warn" ? "ℹ " : "";
-  const n = el(`<div class="toast ${kind}" role="status">${icon}${esc(message)}</div>`);
+  const iconName = kind === "ok" ? "checkCircle" : kind === "err" ? "alert" : kind === "warn" ? "alertCircle" : "info";
+  const n = el(`<div class="toast ${kind}" role="status">${ico(iconName, 16)}<span>${esc(message)}</span></div>`);
   root.appendChild(n);
   setTimeout(() => {
     n.style.opacity = "0";
@@ -39,11 +40,10 @@ export function toast(message, kind = "") {
   }, 3400);
 }
 
-/** AlertBanner chuẩn 5.2: info | warn | danger | ok | medical-red */
 export function alertBanner({ kind = "info", title = "", text = "", actionHtml = "" } = {}) {
-  const ico = kind === "danger" || kind === "medical-red" ? "⚠" : kind === "warn" ? "!" : kind === "ok" ? "✔" : "ℹ";
+  const iconName = kind === "danger" || kind === "medical-red" ? "alert" : kind === "warn" ? "alertCircle" : kind === "ok" ? "checkCircle" : "info";
   return `<div class="banner ${esc(kind)}" role="${kind === "danger" || kind === "medical-red" ? "alert" : "status"}">
-    <span class="b-ico" aria-hidden="true">${ico}</span>
+    <span class="b-ico">${ico(iconName, 17)}</span>
     <div class="grow">
       ${title ? `<b>${esc(title)}</b> ` : ""}${esc(text)}
       ${actionHtml ? `<div style="margin-top:8px">${actionHtml}</div>` : ""}
@@ -51,11 +51,10 @@ export function alertBanner({ kind = "info", title = "", text = "", actionHtml =
   </div>`;
 }
 
-/** Cảnh báo đỏ tiền sử y tế — không có nút đóng (5.2 §12.1) */
 export function medicalAlertBanner(medicalHistory) {
   if (!medicalHistory) return "";
   return `<div class="banner medical-red" role="alert" aria-live="assertive">
-    <span class="b-ico" aria-hidden="true">🚨</span>
+    <span class="b-ico">${ico("heartPulse", 18)}</span>
     <div class="grow">
       <b>CẢNH BÁO ĐỎ TIỀN SỬ Y TẾ (Không thể đóng):</b>
       <div style="margin-top:4px;font-weight:600">${esc(medicalHistory)}</div>
@@ -63,32 +62,30 @@ export function medicalAlertBanner(medicalHistory) {
   </div>`;
 }
 
-/** EmptyState có biểu tượng, giải thích và nút CTA (5.2 UX #9 & §12.4) */
-export function emptyState({ icon = "📋", title = "Chưa có dữ liệu", text = "", ctaLabel = "", ctaHref = "", ctaAttr = "" } = {}) {
+export function emptyState({ icon = "fileText", title = "Chưa có dữ liệu", text = "", ctaLabel = "", ctaHref = "", ctaAttr = "" } = {}) {
+  const iconHtml = /^[a-zA-Z]+$/.test(String(icon)) ? ico(icon, 24) : esc(icon);
   let cta = "";
   if (ctaLabel) {
     cta = ctaHref
-      ? `<div style="margin-top:12px"><a class="btn primary sm" href="${esc(ctaHref)}">${esc(ctaLabel)}</a></div>`
-      : `<div style="margin-top:12px"><button type="button" class="btn primary sm" ${ctaAttr}>${esc(ctaLabel)}</button></div>`;
+      ? `<div style="margin-top:14px"><a class="btn primary sm" href="${esc(ctaHref)}">${esc(ctaLabel)} ${ico("arrowRight", 14)}</a></div>`
+      : `<div style="margin-top:14px"><button type="button" class="btn primary sm" ${ctaAttr}>${esc(ctaLabel)}</button></div>`;
   }
   return `<div class="empty">
-    <div class="empty-ico" aria-hidden="true">${icon}</div>
+    <div class="empty-ico" aria-hidden="true">${iconHtml}</div>
     <b>${esc(title)}</b>
     ${text ? `<div class="small muted">${esc(text)}</div>` : ""}
     ${cta}
   </div>`;
 }
 
-/** ErrorState đầu trang kèm nút Thử lại, không xóa form (5.2 §12.1) */
 export function errorState({ message = "Không tải được dữ liệu. Vui lòng thử lại.", retryAttr = "data-retry" } = {}) {
   return `<div class="banner danger" role="alert">
-    <span class="b-ico" aria-hidden="true">⚠</span>
+    <span class="b-ico">${ico("alert", 17)}</span>
     <div class="grow">${esc(message)}</div>
     <button type="button" class="btn sm" ${retryAttr}>Thử lại</button>
   </div>`;
 }
 
-/** Hiển thị lỗi nhập liệu inline ngay dưới ô nhập (5.2 §12.1) */
 export function setFieldError(input, message) {
   if (!input) return;
   input.classList.add("invalid");
@@ -111,7 +108,6 @@ export function clearFieldErrors(root) {
   root.querySelectorAll(".err[data-inline-err]").forEach((n) => n.remove());
 }
 
-/** Modal tùy biến, trả Promise resolve khi đóng. actions: [{label, value, kind}] */
 export function modal({ title, body = "", actions = [{ label: "Đóng", value: null }], width }) {
   return new Promise((resolve) => {
     const root = document.getElementById("modal-root");
@@ -143,7 +139,6 @@ export function modal({ title, body = "", actions = [{ label: "Đóng", value: n
   });
 }
 
-/** Hộp xác nhận hành động phá hủy / quan trọng — ConfirmSheet chuẩn 5.2 §12.4 */
 export function confirmDanger({
   title,
   text,
@@ -158,7 +153,7 @@ export function confirmDanger({
   return new Promise((resolve) => {
     const body = `
       <p class="muted" style="margin-bottom:10px">${esc(text || "")}</p>
-      ${consequence ? `<div class="banner warn small" style="margin-bottom:12px"><span class="b-ico">!</span><div>${esc(consequence)}</div></div>` : ""}
+      ${consequence ? `<div class="banner warn small" style="margin-bottom:12px"><span class="b-ico">${ico("alertCircle", 15)}</span><div>${esc(consequence)}</div></div>` : ""}
       ${requireReason ? `<label class="field"><span class="lbl">${esc(reasonLabel)} <span class="req">*</span></span>
         <textarea data-reason placeholder="${esc(reasonPlaceholder)}"></textarea>
         <div class="err hidden" data-err>Bắt buộc nhập lý do trước khi thực hiện.</div></label>` : ""}`;
@@ -196,7 +191,6 @@ export function confirmDanger({
   });
 }
 
-/** Alias đặt tên chuẩn theo tài liệu 5.2 (ConfirmSheet) */
 export const confirmSheet = confirmDanger;
 
 export function drawer({ title, sub = "", body = "", footer = "", onClose = null }) {
@@ -206,7 +200,7 @@ export function drawer({ title, sub = "", body = "", footer = "", onClose = null
       <aside class="drawer" role="dialog" aria-modal="true">
         <div class="drawer-head">
           <div class="grow"><h3>${title}</h3>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>
-          <button type="button" class="btn sm" data-close>Đóng</button>
+          <button type="button" class="btn sm" data-close>${ico("x", 15)} Đóng</button>
         </div>
         <div class="drawer-body">${body}</div>
         ${footer ? `<div class="drawer-foot">${footer}</div>` : ""}
@@ -229,7 +223,6 @@ export function skeleton(rows = 4) {
   return `<div class="stack" aria-busy="true" aria-label="Đang tải dữ liệu">${Array.from({ length: rows }, (_, i) => `<div class="skel" style="height:${i === 0 ? 22 : 16}px;width:${i % 2 ? 65 : 92}%"></div>`).join("")}</div>`;
 }
 
-/** Đăng ký ticker dùng chung, tự hủy khi rời màn. */
 export function ticker(fn, ms = 1000) {
   const id = setInterval(fn, ms);
   return () => clearInterval(id);
@@ -247,7 +240,6 @@ export function writeJSON(key, v) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ }
 }
 
-/** Lưu/khôi phục bản nháp form (dùng khi rớt mạng hoặc hết phiên 401 — 5.2 UX #4) */
 const DRAFT_PREFIX = "qldapm_form_draft_";
 export function saveFormDraft(key, data) {
   try { sessionStorage.setItem(DRAFT_PREFIX + key, JSON.stringify(data)); } catch { /* ignore */ }
@@ -262,15 +254,14 @@ export function clearFormDraft(key) {
   try { sessionStorage.removeItem(DRAFT_PREFIX + key); } catch { /* ignore */ }
 }
 
-/** Phân trang dùng chung: bind click vào [data-page="prev|next"] ở mount của màn. */
 export function pager({ total = 0, page = 0, size = 20 } = {}) {
   const per = Number(size) || 20;
   const pages = Math.max(1, Math.ceil((Number(total) || 0) / per));
   if (pages <= 1) return "";
   const cur = Math.min(Math.max(Number(page) || 0, 0), pages - 1);
   return `<div class="row" style="margin-top:12px;gap:8px">
-    <button type="button" class="btn sm" data-page="prev" ${cur <= 0 ? "disabled" : ""}>&lsaquo; Trước</button>
+    <button type="button" class="btn sm" data-page="prev" ${cur <= 0 ? "disabled" : ""}>${ico("arrowLeft", 14)} Trước</button>
     <span class="small muted">Trang ${cur + 1}/${pages} · ${total} bản ghi</span>
-    <button type="button" class="btn sm" data-page="next" ${cur >= pages - 1 ? "disabled" : ""}>Sau &rsaquo;</button>
+    <button type="button" class="btn sm" data-page="next" ${cur >= pages - 1 ? "disabled" : ""}>Sau ${ico("arrowRight", 14)}</button>
   </div>`;
 }
