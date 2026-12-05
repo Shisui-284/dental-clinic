@@ -53,6 +53,16 @@ public class ApiResponse<T> {
                 .build();
     }
 
+    public static <T> ApiResponse<T> errorWithData(String code, String message, T data) {
+        return ApiResponse.<T>builder()
+                .success(false)
+                .code(code)
+                .message(message)
+                .data(data)
+                .timestamp(OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")))
+                .build();
+    }
+
     public static <T> ApiResponse<T> error(String code, String message, List<FieldErrorDetail> fieldErrors) {
         return ApiResponse.<T>builder()
                 .success(false)
@@ -63,4 +73,3 @@ public class ApiResponse<T> {
                 .build();
     }
 }
-

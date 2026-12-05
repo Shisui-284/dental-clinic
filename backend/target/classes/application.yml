@@ -5,14 +5,14 @@ spring:
   application:
     name: dental-backend
   datasource:
-    url: jdbc:postgresql://localhost:5432/dental_clinic?currentSchema=public
-    username: postgres
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/dental_clinic?currentSchema=public}
+    username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:123456}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
         format_sql: true
@@ -22,16 +22,26 @@ spring:
     time-zone: Asia/Ho_Chi_Minh
 
 app:
+  clinic:
+    hotline: ${CLINIC_HOTLINE:1900 1234}
   jwt:
-    # Khóa bí mật >= 256-bit (tối thiểu 32 ký tự) cho HS256
+    # Khóa bí mật >= 256-bit (tối thiểu 32 ký tự) cho HS256 — tách ra biến môi trường JWT_SECRET
     secret: ${JWT_SECRET:chia-dental-clinic-prototype-secret-key-2026-256bit}
-    expiration-ms: 86400000 # 24 giờ
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 giờ
+  security:
+    medical-aes-key: ${MEDICAL_AES_KEY:chia-dental-clinic-aes-256-medical-secret-2026}
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost:8080}
+    migrate-placeholder-passwords: ${MIGRATE_PLACEHOLDER_PASSWORDS:true}
+    otp-rate-limit:
+      enabled: ${OTP_RATE_LIMIT_ENABLED:true}
+      window-seconds: ${OTP_RATE_LIMIT_WINDOW_SECONDS:60}
+      max-requests: ${OTP_RATE_LIMIT_MAX_REQUESTS:30}
   otp:
     expire-minutes: 5
     max-retries: 5
     lock-minutes: 30
     resend-cooldown-seconds: 60
-    prototype-expose-code: true # Chỉ bật ở môi trường prototype/dev để dễ test trên Swagger/Postman
+    prototype-expose-code: ${OTP_PROTOTYPE_EXPOSE:true} # Tắt (= false) ở môi trường production (application-prod.yml)
   scheduling:
     enabled: true
     hold-expiration-ms: 60000 # Quét lịch PENDING quá hạn hold_until mỗi 1 phút (5.3.6)
@@ -43,4 +53,3 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: method
-

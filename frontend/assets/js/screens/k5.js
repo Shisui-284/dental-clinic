@@ -13,6 +13,7 @@ export default {
   async render() {
     const d = getDraft();
     const phone = d.phone || session.customer?.phone || "";
+    const hasActiveOtpSession = !!(session.customer?.token && session.customer?.phone && session.customer.phone === phone);
     if (!d.start || !d.serviceIds?.length) {
       return `<div class="empty"><b>Thiếu thông tin đặt lịch</b>Vui lòng chọn lại khung giờ. <div style="margin-top:12px"><a class="btn primary" href="#/k4">Chọn ngày giờ</a></div></div>`;
     }
@@ -26,17 +27,21 @@ export default {
     return `
       <div class="cust-grid">
         <section class="card pad-lg">
-          <h2>Xác thực số điện thoại</h2>
-          <p class="muted small">Mã OTP 6 chữ số đã gửi tới <b>${esc(phone)}</b> qua Zalo ZNS/SMS. Mã hết hạn sau 5 phút.</p>
+          <h2>${hasActiveOtpSession ? "Xác nhận đặt lịch & Đồng ý dữ liệu" : "Xác thực số điện thoại"}</h2>
+          ${hasActiveOtpSession
+            ? `<div class="banner ok"><span class="b-ico">✔</span><div>Phiên OTP cho số <b>${esc(phone)}</b> vẫn còn hiệu lực — bạn không cần nhập lại mã OTP. Vui lòng kiểm tra thông tin và đồng ý xử lý dữ liệu để hoàn tất.</div></div>`
+            : `<p class="muted small">Mã OTP 6 chữ số đã gửi tới <b>${esc(phone)}</b> qua Zalo ZNS/SMS. Mã hết hạn sau 5 phút.</p>`}
 
-          <form data-form style="max-width:520px">
-            <div class="field">
-              <span class="lbl">Mã OTP <span class="req">*</span></span>
-              <div class="otp-row">
-                ${Array.from({ length: 6 }, (_, i) => `<input type="text" inputmode="numeric" maxlength="1" data-otp="${i}" aria-label="OTP ${i + 1}">`).join("")}
-              </div>
-              <div class="help" data-otp-help>Đang gửi mã...</div>
-            </div>
+          <form data-form data-skip-otp="${hasActiveOtpSession ? "1" : "0"}" style="max-width:520px">
+            ${!hasActiveOtpSession ? `
+              <div class="field">
+                <span class="lbl">Mã OTP <span class="req">*</span></span>
+                <div class="otp-row">
+                  ${Array.from({ length: 6 }, (_, i) => `<input type="text" inputmode="numeric" maxlength="1" data-otp="${i}" aria-label="OTP ${i + 1}">`).join("")}
+                </div>
+                <div class="err hidden" data-otp-inline-err></div>
+                <div class="help" data-otp-help>Đang gửi mã...</div>
+              </div>` : ""}
 
             <label class="check" style="margin:14px 0">
               <input type="checkbox" name="consent" data-consent>
@@ -74,8 +79,10 @@ export default {
     const d = getDraft();
     const phone = d.phone || session.customer?.phone || "";
     const form = root.querySelector("[data-form]");
+    const skipOtp = form?.dataset.skipOtp === "1";
     const otpInputs = Array.from(root.querySelectorAll("[data-otp]"));
     const help = root.querySelector("[data-otp-help]");
+    const otpInlineErr = root.querySelector("[data-otp-inline-err]");
     const alertBox = root.querySelector("[data-alert]");
     const submit = root.querySelector("[data-submit]");
 
@@ -117,52 +124,56 @@ export default {
       if (expireEl) expireEl.textContent = expireLeft > 0 ? `Mã còn hiệu lực ${Math.floor(expireLeft / 60)}:${String(expireLeft % 60).padStart(2, "0")}` : "Mã đã hết hạn";
     }
 
-    const resend = document.createElement("button");
-    resend.type = "button";
-    resend.className = "btn sm";
-    resend.dataset.resend = "";
-    resend.textContent = "Gửi lại mã";
-    resend.onclick = () => sendOtp(true);
-    help.after(resend);
-    const demoBtn = document.createElement("button");
-    demoBtn.type = "button";
-    demoBtn.className = "btn sm ghost";
-    demoBtn.dataset.demoOtp = "";
-    demoBtn.textContent = "Điền mã demo";
-    demoBtn.style.display = "none";
-    demoBtn.style.marginLeft = "6px";
-    demoBtn.onclick = () => {
-      if (!demoCode) return;
-      demoCode.split("").forEach((ch, i) => { if (otpInputs[i]) otpInputs[i].value = ch; });
-      otpInputs[Math.min(demoCode.length, otpInputs.length) - 1]?.focus();
-    };
-    resend.after(demoBtn);
-    const expire = document.createElement("div");
-    expire.className = "help";
-    expire.dataset.expire = "";
-    demoBtn.after(expire);
+    if (!skipOtp && help) {
+      const resend = document.createElement("button");
+      resend.type = "button";
+      resend.className = "btn sm";
+      resend.dataset.resend = "";
+      resend.textContent = "Gửi lại mã";
+      resend.onclick = () => sendOtp(true);
+      help.after(resend);
+      const demoBtn = document.createElement("button");
+      demoBtn.type = "button";
+      demoBtn.className = "btn sm ghost";
+      demoBtn.dataset.demoOtp = "";
+      demoBtn.textContent = "Điền mã demo";
+      demoBtn.style.display = "none";
+      demoBtn.style.marginLeft = "6px";
+      demoBtn.onclick = () => {
+        if (!demoCode) return;
+        demoCode.split("").forEach((ch, i) => { if (otpInputs[i]) otpInputs[i].value = ch; });
+        otpInputs[Math.min(demoCode.length, otpInputs.length) - 1]?.focus();
+      };
+      resend.after(demoBtn);
+      const expire = document.createElement("div");
+      expire.className = "help";
+      expire.dataset.expire = "";
+      demoBtn.after(expire);
 
-    stop = ticker(() => {
-      if (resendLeft > 0) resendLeft -= 1;
-      if (expireLeft > 0) expireLeft -= 1;
-      renderTimers();
-    }, 1000);
+      stop = ticker(() => {
+        if (resendLeft > 0) resendLeft -= 1;
+        if (expireLeft > 0) expireLeft -= 1;
+        renderTimers();
+      }, 1000);
 
-    otpInputs.forEach((inp, i) => {
-      inp.addEventListener("input", () => {
-        inp.value = inp.value.replace(/\D/g, "").slice(0, 1);
-        if (inp.value && otpInputs[i + 1]) otpInputs[i + 1].focus();
+      otpInputs.forEach((inp, i) => {
+        inp.addEventListener("input", () => {
+          inp.value = inp.value.replace(/\D/g, "").slice(0, 1);
+          inp.classList.remove("invalid");
+          if (otpInlineErr) otpInlineErr.classList.add("hidden");
+          if (inp.value && otpInputs[i + 1]) otpInputs[i + 1].focus();
+        });
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Backspace" && !inp.value && otpInputs[i - 1]) otpInputs[i - 1].focus();
+        });
+        inp.addEventListener("paste", (e) => {
+          e.preventDefault();
+          const text = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+          text.split("").forEach((ch, k) => { if (otpInputs[k]) otpInputs[k].value = ch; });
+          if (text.length === 6) otpInputs[5].focus();
+        });
       });
-      inp.addEventListener("keydown", (e) => {
-        if (e.key === "Backspace" && !inp.value && otpInputs[i - 1]) otpInputs[i - 1].focus();
-      });
-      inp.addEventListener("paste", (e) => {
-        e.preventDefault();
-        const text = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
-        text.split("").forEach((ch, k) => { if (otpInputs[k]) otpInputs[k].value = ch; });
-        if (text.length === 6) otpInputs[5].focus();
-      });
-    });
+    }
 
     root.querySelector("[data-policy]").onclick = (e) => {
       e.preventDefault();
@@ -183,35 +194,42 @@ export default {
       });
     };
 
-    sendOtp(false);
+    if (!skipOtp) sendOtp(false);
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       alertBox.innerHTML = "";
+      if (otpInlineErr) otpInlineErr.classList.add("hidden");
       const code = otpInputs.map((x) => x.value).join("");
       const consent = root.querySelector("[data-consent]").checked;
-      if (code.length !== 6) {
-        alertBox.innerHTML = `<div class="banner danger">Vui lòng nhập đủ 6 chữ số OTP.</div>`;
+      if (!skipOtp && code.length !== 6) {
+        otpInputs.forEach((x) => { if (!x.value) x.classList.add("invalid"); });
+        if (otpInlineErr) {
+          otpInlineErr.textContent = "Vui lòng nhập đủ 6 chữ số OTP.";
+          otpInlineErr.classList.remove("hidden");
+        }
         return;
       }
       if (!consent) {
-        alertBox.innerHTML = `<div class="banner warn">Bạn cần đồng ý xử lý dữ liệu cá nhân để đặt lịch. Nếu cần hỗ trợ, gọi ${esc(config.hotline)}.</div>`;
+        alertBox.innerHTML = `<div class="banner warn"><span class="b-ico">!</span><div>Bạn cần đồng ý xử lý dữ liệu cá nhân để đặt lịch trực tuyến. Nếu cần hỗ trợ, vui lòng gọi <b>${esc(config.hotline)}</b>.</div></div>`;
         return;
       }
       submit.disabled = true;
-      submit.textContent = "Đang xác thực...";
+      submit.textContent = skipOtp ? "Đang tạo lịch..." : "Đang xác thực...";
       try {
-        const auth = await api.verifyOtp({
-          phone,
-          code,
-          consent: true,
-          patient: d.patient,
-          at: new Date().toISOString(),
-        });
-        setCustomerAuth(auth);
-        setCustomerPhone(phone);
+        if (!skipOtp) {
+          const auth = await api.verifyOtp({
+            phone,
+            code,
+            consent: true,
+            patient: d.patient,
+            at: new Date().toISOString(),
+          });
+          setCustomerAuth(auth);
+          setCustomerPhone(phone);
+          submit.textContent = "Đang tạo lịch...";
+        }
 
-        submit.textContent = "Đang tạo lịch...";
         const appt = await api.createAppointment({
           phone,
           patient: d.patient,
@@ -225,10 +243,14 @@ export default {
         navigate("k6", { id: appt.id });
       } catch (ex) {
         if (ex.code === "SLOT_TAKEN" || ex.code === "APPT_SLOT_CONFLICT") {
-          alertBox.innerHTML = `<div class="banner danger"><b>Khung giờ vừa được người khác giữ.</b> Vui lòng chọn giờ khác.
-            <div style="margin-top:8px"><a class="btn sm primary" href="#/k4">Chọn giờ khác</a></div></div>`;
+          alertBox.innerHTML = `<div class="banner danger"><span class="b-ico">⚠</span><div><b>Khung giờ vừa được người khác giữ.</b> Vui lòng chọn giờ khác (dịch vụ &amp; bác sĩ bạn chọn vẫn được giữ nguyên).
+            <div style="margin-top:8px"><a class="btn sm primary" href="#/k4">Quay lại chọn giờ khác (K4)</a></div></div></div>`;
+        } else if ((ex.code === "OTP_INVALID" || ex.code === "OTP_EXPIRED") && otpInlineErr) {
+          otpInputs.forEach((x) => x.classList.add("invalid"));
+          otpInlineErr.textContent = ex.message;
+          otpInlineErr.classList.remove("hidden");
         } else {
-          alertBox.innerHTML = `<div class="banner danger">${esc(ex.message)}</div>`;
+          alertBox.innerHTML = `<div class="banner ${ex.uiKind === "warn" ? "warn" : "danger"}"><span class="b-ico">⚠</span><div>${esc(ex.message)}</div></div>`;
         }
         submit.disabled = false;
         submit.textContent = "Xác nhận đặt lịch";

@@ -1139,6 +1139,308 @@ const routes = [
     ],
     total: 2, page: 0, size: 20,
   })],
+
+  /* ---------- 9.1 / 9.2 Mock: FR-02, K8 IDOR, N2 Dashboard, Q3 Staff/Roles, Q4 Services/Configs/Holidays/Chairs ---------- */
+  ["GET", /^\/api\/v1\/customer\/patients\/([^/]+)$/, (m) => {
+    if (String(m[1]) !== "101") {
+      throw new ApiError(403, "ACCESS_DENIED_SCOPE", "Bạn không có quyền xem hồ sơ này.");
+    }
+    return {
+      patientId: 101, patientCode: "BN-000101", fullName: "Phạm Ngọc Diệp", birthYear: 1995, dob: "1995-05-12", gender: "FEMALE", address: "Quận 1, TP.HCM",
+      treatmentProgresses: [
+        { progressId: 1, patientId: 101, serviceId: 7, serviceName: "Niềng răng — chỉnh nha định kỳ", startDate: "2026-06-01", expectedEnd: "2027-06-01", currentSession: 4, totalSessions: 12, progressDisplay: "Buổi 4/12", status: "IN_PROGRESS" },
+      ],
+      visitHistory: [
+        { recordId: 1, appointmentId: 1001, appointmentCode: "LH-2026-001001", appointmentTime: isoAt(-7, 9), doctorId: 1, doctorName: "BS. Trần Minh", services: "Khám tổng quát & tư vấn", clinicalNote: null, treatmentResult: "Đã kiểm tra răng định kỳ, kết quả tốt.", nextAppointmentDate: dateKey(new Date(Date.now() + 21 * DAY)), createdAt: isoAt(-7, 10), hasFeedback: false, feedbackToken: "DEMO-TOKEN-K9" },
+      ],
+    };
+  }],
+
+  ["PUT", /^\/api\/v1\/auth\/staff\/profile$/, (m, body) => ({
+    fullName: body.fullName, email: body.email, phone: body.phone,
+  })],
+
+  ["POST", /^\/api\/v1\/auth\/staff\/change-password$/, (m, body) => {
+    if (!body.newPassword || body.newPassword.length < 8) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Mật khẩu mới phải có tối thiểu 8 ký tự.");
+    }
+    return null;
+  }],
+
+  ["GET", /^\/api\/v1\/staff\/dashboard\/summary$/, () => {
+    const care = ensureCare();
+    const today = dateKey(new Date());
+    const todayAppts = db.appointments.filter((a) => dateKey(a.start) === today);
+    const pending = db.appointments.filter((a) => a.status === "PENDING").length;
+    const overdue = care.tasks.filter((t) => t.status !== "CLOSED" && t.slaDeadline && new Date(t.slaDeadline).getTime() < Date.now()).length;
+    const openComplaints = care.complaints.filter((c) => c.status !== "CLOSED").length;
+    const pendingLeaves = (db.leaves || []).filter((l) => l.status === "PENDING").length;
+    return {
+      role: "MANAGER",
+      today,
+      bellAlertCount: overdue + openComplaints + pendingLeaves,
+      pendingAppointments: pending,
+      confirmedToday: todayAppts.filter((a) => a.status === "CONFIRMED").length,
+      checkedInToday: todayAppts.filter((a) => a.status === "CHECKED_IN").length,
+      completedToday: todayAppts.filter((a) => a.status === "COMPLETED").length,
+      noShowToday: todayAppts.filter((a) => a.status === "NO_SHOW").length,
+      leaveConflictCount: 1,
+      overdueCareTasks: overdue,
+      waitingCareTasks: care.tasks.filter((t) => t.status === "WAITING").length,
+      openComplaints,
+      redAlertFeedbacks: care.feedback.filter((f) => f.alert).length,
+      pendingLeaveRequests: pendingLeaves,
+      blacklistedCustomers: Object.values(db.blacklist || {}).filter(Boolean).length || 1,
+      myAppointmentsToday: todayAppts.length,
+      myCheckedInWaiting: todayAppts.filter((a) => a.status === "CHECKED_IN").length,
+      myCompletedToday: todayAppts.filter((a) => a.status === "COMPLETED").length,
+      myMedicalSupportTasks: care.tasks.filter((t) => t.status === "NEEDS_MEDICAL").length,
+      myPendingLeaveRequests: pendingLeaves,
+      myAlertFeedbacks: care.feedback.filter((f) => f.alert).length,
+    };
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/staff-accounts$/, (m, body, q) => {
+    if (!Array.isArray(db.adminStaff)) {
+      db.adminStaff = [
+        { staffId: "1", username: "quanly01", fullName: "Nguyễn Minh Quân", email: "quanly01@chia-dental.test", phone: "0911000001", roleName: "MANAGER", status: true },
+        { staffId: "2", username: "letan01", fullName: "Trần Thị Hà", email: "letan01@chia-dental.test", phone: "0911000002", roleName: "RECEPTIONIST", status: true },
+        { staffId: "3", username: "letan02", fullName: "Lê Thu Trang", email: "letan02@chia-dental.test", phone: "0911000003", roleName: "RECEPTIONIST", status: true },
+        { staffId: "4", username: "bacsi01", fullName: "BS. Phạm Văn An", email: "bacsi01@chia-dental.test", phone: "0911000004", roleName: "DOCTOR", status: true },
+        { staffId: "5", username: "bacsi02", fullName: "BS. Võ Thị Bích", email: "bacsi02@chia-dental.test", phone: "0911000005", roleName: "DOCTOR", status: true },
+      ];
+      save(db);
+    }
+    const role = q.get("role");
+    const status = q.get("status");
+    const key = String(q.get("q") || "").trim().toLowerCase();
+    return db.adminStaff
+      .filter((s) => !role || s.roleName === role)
+      .filter((s) => status === null || status === "" || String(s.status) === String(status))
+      .filter((s) => !key || s.username.toLowerCase().includes(key) || s.fullName.toLowerCase().includes(key) || s.email.toLowerCase().includes(key) || s.phone.includes(key));
+  }],
+
+  ["POST", /^\/api\/v1\/manager\/staff-accounts$/, (m, body) => {
+    db.adminStaff = db.adminStaff || [];
+    if (db.adminStaff.some((s) => s.username.toLowerCase() === String(body.username || "").toLowerCase())) {
+      throw new ApiError(409, "STAFF_DUPLICATE_FIELD", "Tên đăng nhập đã tồn tại.");
+    }
+    const item = {
+      staffId: String(Date.now() % 100000),
+      username: body.username,
+      fullName: body.fullName,
+      email: body.email,
+      phone: body.phone,
+      roleName: body.roleName,
+      status: true,
+    };
+    db.adminStaff.push(item);
+    save(db);
+    return item;
+  }],
+
+  ["PUT", /^\/api\/v1\/manager\/staff-accounts\/([^/]+)$/, (m, body) => {
+    const s = (db.adminStaff || []).find((x) => String(x.staffId) === m[1]);
+    if (!s) throw new ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy tài khoản nhân sự.");
+    Object.assign(s, { fullName: body.fullName, email: body.email, phone: body.phone, roleName: body.roleName });
+    save(db);
+    return s;
+  }],
+
+  ["PATCH", /^\/api\/v1\/manager\/staff-accounts\/([^/]+)\/status$/, (m, body) => {
+    const s = (db.adminStaff || []).find((x) => String(x.staffId) === m[1]);
+    if (!s) throw new ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy tài khoản nhân sự.");
+    if (!body.status && s.roleName === "MANAGER" && db.adminStaff.filter((x) => x.roleName === "MANAGER" && x.status).length <= 1) {
+      throw new ApiError(422, "LAST_MANAGER_PROTECTED", "Không thể khóa tài khoản Quản lý đang hoạt động cuối cùng.");
+    }
+    s.status = !!body.status;
+    save(db);
+    return s;
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/roles$/, () => {
+    if (!db.adminRoles) {
+      db.adminRoles = [
+        { roleId: 1, roleName: "MANAGER", permissions: { "staff.manage": true, "role.manage": true, "service.manage": true, "config.manage": true, "leave.approve": true, "blacklist.manage": true, "feedback.hide": true, "report.view": true, "audit.view": true } },
+        { roleId: 2, roleName: "RECEPTIONIST", permissions: { "appointment.manage": true, "appointment.confirm": true, "appointment.checkin": true, "appointment.noshow": true, "patient.manage": true, "care.manage": true, "complaint.manage": true, "optout.manage": true, "leave.approve": false } },
+        { roleId: 3, roleName: "DOCTOR", permissions: { "schedule.view_own": true, "leave.request": true, "appointment.view_own": true, "patient.view_assigned": true, "treatment.complete": true, "care.medical_support": true, "feedback.view_own": true } },
+      ];
+      save(db);
+    }
+    return {
+      roles: db.adminRoles,
+      permissionCatalog: {
+        "appointment.manage": "Tạo/đổi/hủy lịch hẹn cho khách hàng (L2, L3)",
+        "appointment.confirm": "Duyệt lịch hẹn chờ xác nhận (L1)",
+        "appointment.checkin": "Ghi nhận khách đã đến (L3)",
+        "appointment.noshow": "Đánh dấu không đến & hoàn tác trong ngày (L3)",
+        "patient.manage": "Tạo/cập nhật hồ sơ bệnh nhân & tiền sử ban đầu (L4)",
+        "patient.view_assigned": "Xem hồ sơ bệnh nhân thuộc ca mình phụ trách (B2)",
+        "treatment.complete": "Cập nhật kết quả khám, tiến trình X/Y & hoàn tất ca (B2)",
+        "care.manage": "Xử lý công việc CSKH, nhắc tái khám, gọi xác nhận (L5)",
+        "care.medical_support": "Phản hồi yêu cầu hỗ trợ chuyên môn CSKH (B2)",
+        "optout.manage": "Cập nhật từ chối nhận tin CSKH (L4)",
+        "complaint.manage": "Tiếp nhận và xử lý khiếu nại (L6)",
+        "feedback.view_own": "Xem phản hồi các ca khám của mình",
+        "feedback.hide": "Ẩn/hiện phản hồi khách hàng kèm lý do (L6)",
+        "schedule.view_own": "Xem lịch làm việc cá nhân (B1)",
+        "leave.request": "Gửi yêu cầu xin nghỉ phép/nghỉ đột xuất (B1)",
+        "leave.approve": "Duyệt hoặc từ chối đơn xin nghỉ bác sĩ (Q1)",
+        "blacklist.manage": "Quản lý Blacklist & gỡ khóa thủ công (Q2)",
+        "staff.manage": "Quản lý tài khoản nhân sự (Q3)",
+        "role.manage": "Cập nhật ma trận phân quyền RBAC (Q3)",
+        "service.manage": "Quản lý danh mục dịch vụ nha khoa (Q4)",
+        "config.manage": "Quản lý cấu hình hệ thống phòng khám (Q4)",
+        "report.view": "Xem báo cáo thống kê & xuất CSV (Q5)",
+        "audit.view": "Tra cứu nhật ký thao tác hệ thống (Q5)",
+      },
+    };
+  }],
+
+  ["PUT", /^\/api\/v1\/manager\/roles\/([^/]+)\/permissions$/, (m, body) => {
+    const rn = decodeURIComponent(m[1]).toUpperCase();
+    const r = (db.adminRoles || []).find((x) => x.roleName === rn);
+    if (!r) throw new ApiError(404, "ROLE_NOT_FOUND", "Không tìm thấy vai trò.");
+    r.permissions = body.permissions || {};
+    save(db);
+    return r;
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/services$/, () => {
+    if (!Array.isArray(db.adminServices)) {
+      db.adminServices = SERVICES.map((s, i) => ({
+        serviceId: String(i + 1), name: s.name, duration: s.duration, price: s.price, careScenarioId: 1, followupCycleDays: 180, isActive: true,
+      }));
+      save(db);
+    }
+    return db.adminServices;
+  }],
+
+  ["POST", /^\/api\/v1\/manager\/services$/, (m, body) => {
+    if (Number(body.duration) <= 0) throw new ApiError(400, "VALIDATION_ERROR", "Thời lượng dịch vụ phải lớn hơn 0.");
+    const item = { serviceId: String(Date.now() % 100000), ...body, isActive: body.isActive !== false };
+    db.adminServices = db.adminServices || [];
+    db.adminServices.push(item);
+    save(db);
+    return item;
+  }],
+
+  ["PUT", /^\/api\/v1\/manager\/services\/([^/]+)$/, (m, body) => {
+    if (Number(body.duration) <= 0) throw new ApiError(400, "VALIDATION_ERROR", "Thời lượng dịch vụ phải lớn hơn 0.");
+    const s = (db.adminServices || []).find((x) => String(x.serviceId) === m[1]);
+    if (!s) throw new ApiError(404, "SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
+    Object.assign(s, body);
+    save(db);
+    return s;
+  }],
+
+  ["PATCH", /^\/api\/v1\/manager\/services\/([^/]+)\/status$/, (m, body) => {
+    const s = (db.adminServices || []).find((x) => String(x.serviceId) === m[1]);
+    if (!s) throw new ApiError(404, "SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
+    s.isActive = !!body.isActive;
+    save(db);
+    return s;
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/configs$/, () => {
+    if (!Array.isArray(db.adminConfigs)) {
+      db.adminConfigs = [
+        { configKey: "clinic_open_time", configValue: "08:00", configGroup: "booking" },
+        { configKey: "clinic_close_time", configValue: "18:00", configGroup: "booking" },
+        { configKey: "chair_buffer_minutes", configValue: 5, configGroup: "booking" },
+        { configKey: "new_patient_buffer_minutes", configValue: 15, configGroup: "booking" },
+        { configKey: "booking_min_lead_hours", configValue: 2, configGroup: "booking" },
+        { configKey: "booking_max_lead_days", configValue: 30, configGroup: "booking" },
+        { configKey: "customer_change_min_hours", configValue: 4, configGroup: "booking" },
+        { configKey: "late_noshow_minutes", configValue: 15, configGroup: "booking" },
+        { configKey: "blacklist_threshold", configValue: 3, configGroup: "blacklist" },
+        { configKey: "care_sla_hours", configValue: 48, configGroup: "care" },
+      ];
+      save(db);
+    }
+    return db.adminConfigs;
+  }],
+
+  ["PUT", /^\/api\/v1\/manager\/configs$/, (m, body) => {
+    const items = body.items || [];
+    const map = Object.fromEntries(items.map((i) => [i.configKey, i.configValue]));
+    if (map.clinic_open_time && map.clinic_close_time && String(map.clinic_close_time) <= String(map.clinic_open_time)) {
+      throw new ApiError(400, "INVALID_CONFIG_VALUE", "Giờ đóng cửa phải muộn hơn giờ mở cửa.");
+    }
+    db.adminConfigs = db.adminConfigs || [];
+    items.forEach((it) => {
+      if (/secret|token|password|api_key/i.test(it.configKey)) {
+        throw new ApiError(400, "SECRET_CONFIG_FORBIDDEN", "Không được lưu khóa bí mật vào cấu hình ứng dụng.");
+      }
+      const ex = db.adminConfigs.find((c) => c.configKey === it.configKey);
+      if (ex) ex.configValue = it.configValue;
+      else db.adminConfigs.push({ configKey: it.configKey, configValue: it.configValue, configGroup: it.configGroup || "general" });
+    });
+    save(db);
+    return db.adminConfigs;
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/holidays$/, () => {
+    if (!Array.isArray(db.adminHolidays)) {
+      db.adminHolidays = [
+        { holidayId: "1", holidayDate: "2027-01-01", name: "Tết Dương lịch" },
+        { holidayId: "2", holidayDate: "2027-04-30", name: "Ngày Giải phóng miền Nam" },
+        { holidayId: "3", holidayDate: "2027-05-01", name: "Ngày Quốc tế Lao động" },
+      ];
+      save(db);
+    }
+    return db.adminHolidays;
+  }],
+
+  ["POST", /^\/api\/v1\/manager\/holidays$/, (m, body) => {
+    const item = { holidayId: String(Date.now() % 100000), holidayDate: body.holidayDate, name: body.name };
+    db.adminHolidays = db.adminHolidays || [];
+    db.adminHolidays.push(item);
+    save(db);
+    return item;
+  }],
+
+  ["PUT", /^\/api\/v1\/manager\/holidays\/([^/]+)$/, (m, body) => {
+    const h = (db.adminHolidays || []).find((x) => String(x.holidayId) === m[1]);
+    if (!h) throw new ApiError(404, "HOLIDAY_NOT_FOUND", "Không tìm thấy ngày nghỉ lễ.");
+    Object.assign(h, body);
+    save(db);
+    return h;
+  }],
+
+  ["DELETE", /^\/api\/v1\/manager\/holidays\/([^/]+)$/, (m) => {
+    db.adminHolidays = (db.adminHolidays || []).filter((x) => String(x.holidayId) !== m[1]);
+    save(db);
+    return null;
+  }],
+
+  ["GET", /^\/api\/v1\/manager\/chairs$/, () => {
+    if (!Array.isArray(db.adminChairs)) {
+      db.adminChairs = [
+        { chairId: "1", chairName: "Ghế 01", status: "ACTIVE" },
+        { chairId: "2", chairName: "Ghế 02", status: "ACTIVE" },
+        { chairId: "3", chairName: "Ghế 03", status: "MAINTENANCE" },
+      ];
+      save(db);
+    }
+    return db.adminChairs;
+  }],
+
+  ["POST", /^\/api\/v1\/manager\/chairs$/, (m, body) => {
+    const item = { chairId: String(Date.now() % 100000), chairName: body.chairName, status: body.status || "ACTIVE" };
+    db.adminChairs = db.adminChairs || [];
+    db.adminChairs.push(item);
+    save(db);
+    return item;
+  }],
+
+  ["PUT", /^\/api\/v1\/manager\/chairs\/([^/]+)$/, (m, body) => {
+    const c = (db.adminChairs || []).find((x) => String(x.chairId) === m[1]);
+    if (!c) throw new ApiError(404, "CHAIR_NOT_FOUND", "Không tìm thấy ghế nha.");
+    Object.assign(c, body);
+    save(db);
+    return c;
+  }],
 ];
 
 export async function mockRequest(method, path, { body, query } = {}) {

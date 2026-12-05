@@ -1,3 +1,10 @@
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\AdminConfigController.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\AdminConfigService.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\AdminDtos.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\AdminStaffController.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\AdminStaffService.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\StaffDashboardController.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\admin\StaffDashboardService.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\auth\AuthController.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\auth\AuthDtos.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\auth\AuthService.java
@@ -48,6 +55,9 @@ C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\ca
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\web\FeedbackComplaintController.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\web\ManagerCareController.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\care\web\PublicFeedbackController.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\common\audit\Auditable.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\common\audit\AuditContext.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\common\audit\AuditLogAspect.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\common\audit\AuditLogService.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\common\config\ClinicConfigService.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\common\exception\BusinessException.java
@@ -99,6 +109,7 @@ C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\re
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\OptOutRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\OtpRequestRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\PatientProfileRepository.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\RolePermissionRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\ServiceRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\repository\StaffAccountRepository.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\schedule\DoctorScheduleLeaveService.java
@@ -108,6 +119,9 @@ C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\sc
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\scheduler\HoldExpirationJob.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\security\JwtAuthenticationFilter.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\security\JwtService.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\security\OtpRateLimitFilter.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\security\RolePermissionService.java
+C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\security\SecurityBootstrap.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\security\UserPrincipal.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\treatment\AppointmentCompletedEvent.java
 C:\Users\adminn\Documents\dental-clinic\backend\src\main\java\com\chia\dental\treatment\DoctorTreatmentController.java

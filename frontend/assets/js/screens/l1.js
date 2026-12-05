@@ -1,5 +1,6 @@
 /** L1 — Duyệt lịch chờ xác nhận (lễ tân) */
 import { api } from "../api/index.js";
+import { hasStaffRole } from "../core/session.js";
 import { esc, toast, drawer, confirmDanger, ticker } from "../core/ui.js";
 import { fmtDate, fmtTime, fmtRange, countdown, shortPhone, sourceLabel, money } from "../core/format.js";
 import { isMock } from "../config.js";
@@ -10,6 +11,7 @@ export default {
   staff: true,
   async render(ctx) {
     const date = ctx.params.get("date") || "";
+    const readOnly = hasStaffRole("MANAGER");
     let items = [];
     let error = null;
     let doctors = [];
@@ -31,9 +33,10 @@ export default {
         <div class="spacer"></div>
         <label class="row small">Ngày <input type="date" value="${esc(date)}" data-date style="width:160px;height:36px"></label>
         <button class="btn sm" data-all ${date ? "" : "disabled"}>Tất cả sắp tới</button>
-        <a class="btn sm" href="#/l2">+ Tạo lịch</a>
+        ${!readOnly ? `<a class="btn sm" href="#/l2">+ Tạo lịch</a>` : ""}
       </div>
 
+      ${readOnly ? `<div class="banner info"><span class="b-ico">👁️</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ xem danh sách lịch chờ duyệt; thao tác duyệt/từ chối thuộc vai trò Lễ tân.</div></div>` : ""}
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
       ${items.some((a) => a.holdUntil && new Date(a.holdUntil) < new Date()) ? `<div class="banner danger"><b>Có lịch đã hết hạn giữ chỗ.</b> Cần từ chối và liên hệ khách hẹn lại.</div>` : ""}
 
@@ -52,7 +55,9 @@ export default {
                   <td>${a.holdUntil ? `<span class="countdown" data-cd="${esc(a.holdUntil)}">${countdown(a.holdUntil)}</span>` : "—"}
                     ${expired ? '<div class="small" style="color:var(--danger)">Hết hạn</div>' : ""}</td>
                   <td class="small">${esc(sourceLabel(a.source))}${a.isPriority ? ' <span class="tag priority">Cấp cứu</span>' : ""}</td>
-                  <td class="nowrap"><button class="btn sm primary" data-open="${esc(a.id)}">Xử lý</button></td>
+                  <td class="nowrap">${readOnly
+                    ? `<span class="small muted">Chỉ xem</span>`
+                    : `<button class="btn sm primary" data-open="${esc(a.id)}">Xử lý</button>`}</td>
                 </tr>`;
               }).join("")}
             </tbody>

@@ -280,18 +280,36 @@ public class PatientMedicalService {
     public List<CustomerPatientPortalView> getCustomerPatientsPortal(UserPrincipal customerPrincipal) {
         List<PatientProfile> profiles = patientRepository.findByCustomerCustomerId(customerPrincipal.getId());
         return profiles.stream()
-                .map(p -> new CustomerPatientPortalView(
-                        p.getPatientId(),
-                        formatPatientCode(p.getPatientId()),
-                        p.getFullName(),
-                        p.getBirthYear(),
-                        p.getDob(),
-                        p.getGender(),
-                        p.getAddress(),
-                        queryProgresses(p.getPatientId()),
-                        queryTreatmentRecords(p.getPatientId(), true)
-                ))
+                .map(this::toCustomerPatientPortalView)
                 .toList();
+    }
+
+    /**
+     * Cổng khách hàng K8 (deep link theo patientId): kiểm tra chặt ownership chống IDOR (NFR-02, 5.2 mục 6.2).
+     * Nếu khách hàng sửa URL trỏ sang hồ sơ của SĐT khác -> trả 403 ACCESS_DENIED_SCOPE.
+     */
+    @Transactional
+    public CustomerPatientPortalView getCustomerPatientPortalById(long patientId, UserPrincipal customerPrincipal) {
+        PatientProfile profile = patientRepository.findById(patientId)
+                .orElseThrow(() -> new BusinessException("ACCESS_DENIED_SCOPE", "Bạn không có quyền xem hồ sơ này.", HttpStatus.FORBIDDEN));
+        if (!profile.getCustomer().getCustomerId().equals(customerPrincipal.getId())) {
+            throw new BusinessException("ACCESS_DENIED_SCOPE", "Bạn không có quyền xem hồ sơ này.", HttpStatus.FORBIDDEN);
+        }
+        return toCustomerPatientPortalView(profile);
+    }
+
+    private CustomerPatientPortalView toCustomerPatientPortalView(PatientProfile p) {
+        return new CustomerPatientPortalView(
+                p.getPatientId(),
+                formatPatientCode(p.getPatientId()),
+                p.getFullName(),
+                p.getBirthYear(),
+                p.getDob(),
+                p.getGender(),
+                p.getAddress(),
+                queryProgresses(p.getPatientId()),
+                queryTreatmentRecords(p.getPatientId(), true)
+        );
     }
 
     // ============================================================ helpers

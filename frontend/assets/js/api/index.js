@@ -4,7 +4,7 @@
  * - mode "live": gọi backend 7.1 qua LiveAdapter (api/live.js) — nơi duy nhất
  *   chuyển đổi shape giữa hợp đồng 5.3 và shape nội bộ của màn hình.
  */
-import { get, post, put, patch } from "../core/http.js";
+import { get, post, put, patch, del } from "../core/http.js";
 import { isMock } from "../config.js";
 import { live } from "./live.js";
 
@@ -301,5 +301,103 @@ export const api = {
   managerAuditLogs: route(
     (params) => get("/api/v1/manager/audit-logs", params),
     live.managerAuditLogs,
+  ),
+
+  /* ---------- 9.1 / 9.2: Tài khoản cá nhân (FR-02), Dashboard (N2), Q3, Q4 & K8 IDOR ---------- */
+  authMe: route(
+    () => get("/api/v1/auth/me"),
+    live.authMe,
+  ),
+  updateStaffProfile: route(
+    (payload) => put("/api/v1/auth/staff/profile", payload),
+    live.updateStaffProfile,
+  ),
+  changeStaffPassword: route(
+    (payload) => post("/api/v1/auth/staff/change-password", payload),
+    live.changeStaffPassword,
+  ),
+  customerPatientById: route(
+    (patientId) => get(`/api/v1/customer/patients/${patientId}`),
+    live.customerPatientById,
+  ),
+  dashboardSummary: route(
+    () => get("/api/v1/staff/dashboard/summary"),
+    live.dashboardSummary,
+  ),
+  managerStaffAccounts: route(
+    (params) => get("/api/v1/manager/staff-accounts", params),
+    live.managerStaffAccounts,
+  ),
+  createStaffAccount: route(
+    (payload) => post("/api/v1/manager/staff-accounts", payload),
+    live.createStaffAccount,
+  ),
+  updateStaffAccount: route(
+    (id, payload) => put(`/api/v1/manager/staff-accounts/${id}`, payload),
+    live.updateStaffAccount,
+  ),
+  updateStaffStatus: route(
+    (id, payload) => patch(`/api/v1/manager/staff-accounts/${id}/status`, payload),
+    live.updateStaffStatus,
+  ),
+  managerRoles: route(
+    () => get("/api/v1/manager/roles"),
+    live.managerRoles,
+  ),
+  updateRolePermissions: route(
+    (roleName, permissions) => put(`/api/v1/manager/roles/${encodeURIComponent(roleName)}/permissions`, { permissions }),
+    live.updateRolePermissions,
+  ),
+  managerServices: route(
+    () => get("/api/v1/manager/services"),
+    live.managerServices,
+  ),
+  createService: route(
+    (payload) => post("/api/v1/manager/services", payload),
+    live.createService,
+  ),
+  updateService: route(
+    (id, payload) => put(`/api/v1/manager/services/${id}`, payload),
+    live.updateService,
+  ),
+  toggleService: route(
+    (id, isActive) => patch(`/api/v1/manager/services/${id}/status`, { isActive }),
+    live.toggleService,
+  ),
+  managerConfigs: route(
+    () => get("/api/v1/manager/configs"),
+    live.managerConfigs,
+  ),
+  updateConfigs: route(
+    (items) => put("/api/v1/manager/configs", { items }),
+    live.updateConfigs,
+  ),
+  managerHolidays: route(
+    () => get("/api/v1/manager/holidays"),
+    live.managerHolidays,
+  ),
+  createHoliday: route(
+    (payload) => post("/api/v1/manager/holidays", payload),
+    live.createHoliday,
+  ),
+  updateHoliday: route(
+    (id, payload) => put(`/api/v1/manager/holidays/${id}`, payload),
+    live.updateHoliday,
+  ),
+  deleteHoliday: route(
+    (id) => del(`/api/v1/manager/holidays/${id}`),
+    live.deleteHoliday,
+  ),
+  managerChairs: route(
+    () => get("/api/v1/manager/chairs"),
+    live.managerChairs,
+  ),
+  createChair: route(
+    (payload) => post("/api/v1/manager/chairs", payload),
+    live.createChair,
+  ),
+  updateChair: route(
+    (id, payload) => put(`/api/v1/manager/chairs/${id}`, payload),
+    live.updateChair,
   ),
 };

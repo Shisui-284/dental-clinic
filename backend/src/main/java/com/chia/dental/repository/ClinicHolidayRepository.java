@@ -11,4 +11,5 @@ public interface ClinicHolidayRepository extends JpaRepository<ClinicHoliday, Lo
     boolean existsByHolidayDate(LocalDate holidayDate);
     Optional<ClinicHoliday> findByHolidayDate(LocalDate holidayDate);
     List<ClinicHoliday> findByHolidayDateBetween(LocalDate fromDate, LocalDate toDate);
+    List<ClinicHoliday> findAllByOrderByHolidayDateAsc();
 }

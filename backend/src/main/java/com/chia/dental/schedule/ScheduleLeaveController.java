@@ -77,8 +77,8 @@ public class ScheduleLeaveController {
     }
 
     @PatchMapping("/manager/leaves/{id}/approval")
-    @PreAuthorize("hasRole('MANAGER')")
-    @Operation(summary = "Quản lý duyệt/từ chối đơn nghỉ bác sĩ; trả kèm danh sách lịch CONFIRMED bị ảnh hưởng từ View v_appointment_leave_conflict")
+    @PreAuthorize("hasRole('MANAGER') or hasAuthority('leave.approve')")
+    @Operation(summary = "Quản lý (hoặc Lễ tân có quyền leave.approve) duyệt/từ chối đơn nghỉ bác sĩ; trả kèm danh sách lịch CONFIRMED bị ảnh hưởng từ View v_appointment_leave_conflict")
     public ApiResponse<LeaveApprovalResponse> approveOrRejectLeave(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal,

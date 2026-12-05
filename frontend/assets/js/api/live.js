@@ -8,7 +8,7 @@
  * Nhờ vậy màn hình không phải sửa khi đổi Mock ↔ Live; mọi khác biệt hợp đồng
  * được xử lý tại đây. Backend trả Response Envelope đã được http.js bóc sẵn.
  */
-import { get, post, put, patch } from "../core/http.js";
+import { get, post, put, patch, del } from "../core/http.js";
 import { session } from "../core/session.js";
 
 
@@ -362,6 +362,9 @@ export const live = {
         name: r.fullName || r.username,
         role: r.role,
         username: r.username,
+        email: r.email || "",
+        phone: r.phone || "",
+        permissions: list(r.permissions),
       },
     };
   },
@@ -921,5 +924,109 @@ export const live = {
       size: Number(params.size) || 20,
     });
     return mapPage(data, (a) => ({ ...a, logId: id(a.logId) }));
+  },
+
+  /* ---------- 9.1 / 9.2: Tài khoản cá nhân (FR-02), Dashboard (N2), Q3, Q4 & K8 IDOR ---------- */
+  async authMe() {
+    return get("/api/v1/auth/me");
+  },
+
+  async updateStaffProfile(payload) {
+    return put("/api/v1/auth/staff/profile", payload);
+  },
+
+  async changeStaffPassword(payload) {
+    return post("/api/v1/auth/staff/change-password", payload);
+  },
+
+  async customerPatientById(patientId) {
+    return get(`/api/v1/customer/patients/${patientId}`);
+  },
+
+  async dashboardSummary() {
+    return get("/api/v1/staff/dashboard/summary");
+  },
+
+  async managerStaffAccounts(params = {}) {
+    return list(await get("/api/v1/manager/staff-accounts", {
+      ...(params.role ? { role: params.role } : {}),
+      ...(params.status !== undefined && params.status !== "" ? { status: params.status } : {}),
+      ...(params.q ? { q: params.q } : {}),
+    })).map((s) => ({ ...s, staffId: id(s.staffId) }));
+  },
+
+  async createStaffAccount(payload) {
+    const s = await post("/api/v1/manager/staff-accounts", payload);
+    return { ...s, staffId: id(s.staffId) };
+  },
+
+  async updateStaffAccount(staffId, payload) {
+    const s = await put(`/api/v1/manager/staff-accounts/${staffId}`, payload);
+    return { ...s, staffId: id(s.staffId) };
+  },
+
+  async updateStaffStatus(staffId, payload) {
+    const s = await patch(`/api/v1/manager/staff-accounts/${staffId}/status`, payload);
+    return { ...s, staffId: id(s.staffId) };
+  },
+
+  async managerRoles() {
+    return get("/api/v1/manager/roles");
+  },
+
+  async updateRolePermissions(roleName, permissions) {
+    return put(`/api/v1/manager/roles/${encodeURIComponent(roleName)}/permissions`, { permissions });
+  },
+
+  async managerServices() {
+    return list(await get("/api/v1/manager/services")).map((s) => ({ ...s, serviceId: id(s.serviceId) }));
+  },
+
+  async createService(payload) {
+    return post("/api/v1/manager/services", payload);
+  },
+
+  async updateService(serviceId, payload) {
+    return put(`/api/v1/manager/services/${serviceId}`, payload);
+  },
+
+  async toggleService(serviceId, isActive) {
+    return patch(`/api/v1/manager/services/${serviceId}/status`, { isActive });
+  },
+
+  async managerConfigs() {
+    return list(await get("/api/v1/manager/configs"));
+  },
+
+  async updateConfigs(items) {
+    return list(await put("/api/v1/manager/configs", { items }));
+  },
+
+  async managerHolidays() {
+    return list(await get("/api/v1/manager/holidays")).map((h) => ({ ...h, holidayId: id(h.holidayId) }));
+  },
+
+  async createHoliday(payload) {
+    return post("/api/v1/manager/holidays", payload);
+  },
+
+  async updateHoliday(holidayId, payload) {
+    return put(`/api/v1/manager/holidays/${holidayId}`, payload);
+  },
+
+  async deleteHoliday(holidayId) {
+    return del(`/api/v1/manager/holidays/${holidayId}`);
+  },
+
+  async managerChairs() {
+    return list(await get("/api/v1/manager/chairs")).map((c) => ({ ...c, chairId: id(c.chairId) }));
+  },
+
+  async createChair(payload) {
+    return post("/api/v1/manager/chairs", payload);
+  },
+
+  async updateChair(chairId, payload) {
+    return put(`/api/v1/manager/chairs/${chairId}`, payload);
   },
 };

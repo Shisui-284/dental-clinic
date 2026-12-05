@@ -1,7 +1,8 @@
 /** L3 — Điều phối lịch trong ngày + Đã đến / Không đến / Hoàn tác / Lọc ghế & ca nghỉ */
 import { api } from "../api/index.js";
+import { hasStaffRole } from "../core/session.js";
 import { esc, toast, drawer, confirmDanger, ticker, todayKey } from "../core/ui.js";
-import { fmtDate, fmtTime, fmtRange, statusTag, sourceLabel, money, statusMeta } from "../core/format.js";
+import { fmtDate, fmtTime, fmtRange, statusTag, sourceLabel, money, statusMeta, shortPhone } from "../core/format.js";
 
 export default {
   id: "l3",
@@ -14,6 +15,7 @@ export default {
     const chairId = ctx.params.get("chairId") || "";
     const onlyConflict = ctx.params.get("conflict") === "1";
     const q = (ctx.params.get("q") || "").trim();
+    const readOnly = hasStaffRole("MANAGER");
 
     let items = [];
     let doctors = [];
@@ -62,6 +64,7 @@ export default {
         <label class="row small">Ngày <input type="date" value="${esc(date)}" data-date style="width:160px;height:36px"></label>
       </div>
 
+      ${readOnly ? `<div class="banner info"><span class="b-ico">👁️</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ theo dõi điều phối trong ngày; thao tác Đã đến / Không đến / Đổi / Hủy thuộc vai trò Lễ tân.</div></div>` : ""}
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
       ${leaves.length ? `<div class="banner danger"><b>${leaves.length} bác sĩ có lịch nghỉ trong ngày:</b>
         ${leaves.map((l) => esc(l.doctorName)).join(", ")}. Các lịch bị ảnh hưởng <b>không tự hủy/dời</b> — lễ tân liên hệ khách đổi lịch.</div>` : ""}
@@ -93,7 +96,7 @@ export default {
             </select></label>
           <label class="check small" style="margin:0"><input type="checkbox" data-conflict ${onlyConflict ? "checked" : ""}> Trùng ca nghỉ BS</label>
           <div class="spacer"></div>
-          <a class="btn sm" href="#/l2">+ Tạo lịch</a>
+          ${!readOnly ? `<a class="btn sm" href="#/l2">+ Tạo lịch</a>` : ""}
           <a class="btn sm" href="#/l1">Duyệt lịch chờ</a>
         </div>
       </div>
@@ -120,17 +123,17 @@ export default {
                     <span class="small muted mono">${esc(a.code)}</span>
                   </div>
                   <div class="small muted" style="margin-top:4px">
-                    ${fmtRange(a.start, a.duration)} · ${esc(a.doctorName || "Chưa chốt bác sĩ")} · Ghế ${esc(a.chairId || "—")} · ${esc(sourceLabel(a.source))} · ${esc(a.phone)}
+                    ${fmtRange(a.start, a.duration)} · ${esc(a.doctorName || "Chưa chốt bác sĩ")} · Ghế ${esc(a.chairId || "—")} · ${esc(sourceLabel(a.source))} · ${esc(shortPhone(a.phone))}
                   </div>
                   <div class="small" style="margin-top:4px">${a.services.map((s) => esc(s.name)).join(" · ")}</div>
                   <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
-                    ${a.status === "CONFIRMED" ? `
+                    ${!readOnly && a.status === "CONFIRMED" ? `
                       <button class="btn sm primary" data-checkin="${esc(a.id)}">Đã đến</button>
                       <button class="btn sm danger" data-noshow="${esc(a.id)}">Không đến</button>` : ""}
-                    ${canEdit ? `<button class="btn sm" data-reschedule="${esc(a.id)}">Đổi lịch</button>` : ""}
-                    ${canEdit ? `<button class="btn sm ghost" data-cancel="${esc(a.id)}">Hủy lịch</button>` : ""}
-                    ${a.status === "NO_SHOW" ? `<button class="btn sm" data-reverse="${esc(a.id)}">Hoàn tác Không đến</button>` : ""}
-                    ${a.status === "PENDING" ? `<a class="btn sm" href="#/l1?date=${esc(date)}">Sang L1 để duyệt</a>` : ""}
+                    ${!readOnly && canEdit ? `<button class="btn sm" data-reschedule="${esc(a.id)}">Đổi lịch</button>` : ""}
+                    ${!readOnly && canEdit ? `<button class="btn sm ghost" data-cancel="${esc(a.id)}">Hủy lịch</button>` : ""}
+                    ${!readOnly && a.status === "NO_SHOW" ? `<button class="btn sm" data-reverse="${esc(a.id)}">Hoàn tác Không đến</button>` : ""}
+                    ${!readOnly && a.status === "PENDING" ? `<a class="btn sm" href="#/l1?date=${esc(date)}">Sang L1 để duyệt</a>` : ""}
                     <button class="btn sm ghost" data-detail="${esc(a.id)}">Chi tiết</button>
                   </div>
                 </div>

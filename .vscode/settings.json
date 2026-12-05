@@ -1,0 +1,20 @@
+{
+  "java.import.maven.enabled": true,
+  "java.import.gradle.enabled": false,
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.jdt.ls.java.home": "C:\\Program Files\\Java\\jdk-24",
+  "java.jdt.ls.lombokSupport.enabled": true,
+  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx2G -Xms100m -javaagent:C:\\Users\\adminn\\.m2\\repository\\org\\projectlombok\\lombok\\1.18.38\\lombok-1.18.38.jar",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "C:\\Program Files\\Java\\jdk-24",
+      "default": true
+    }
+  ],
+  "maven.executable.path": "C:\\Users\\adminn\\.m2\\apache-maven-3.9.9\\bin\\mvn.cmd",
+  "maven.executable.preferMavenWrapper": true,
+  "java.autobuild.enabled": true,
+  "java.compile.nullAnalysis.mode": "disabled"
+}
+

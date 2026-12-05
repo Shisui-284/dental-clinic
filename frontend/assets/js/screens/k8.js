@@ -2,7 +2,8 @@
 import { api } from "../api/index.js";
 import { session, setCustomerAuth, setCustomerPhone, customerLogout } from "../core/session.js";
 import { navigate } from "../core/router.js";
-import { esc, toast, drawer, ticker } from "../core/ui.js";
+import { esc, toast, drawer, ticker, emptyState } from "../core/ui.js";
+import { renderForbiddenMarkup } from "./forbidden.js";
 import { fmtDate, fmtDateTime } from "../core/format.js";
 import { isMock } from "../config.js";
 
@@ -51,11 +52,24 @@ export default {
         </div>`;
     }
 
+    const targetPatientId = ctx.params.get("patientId");
     let patients = [];
     let error = null;
     try {
-      patients = await api.customerPatients();
+      if (targetPatientId) {
+        const one = await api.customerPatientById(targetPatientId);
+        patients = one ? [one] : [];
+      } else {
+        patients = await api.customerPatients();
+      }
     } catch (ex) {
+      if (ex?.status === 403 || ex?.code === "ACCESS_DENIED_SCOPE") {
+        return renderForbiddenMarkup({
+          reason: "Bạn không có quyền xem hồ sơ bệnh nhân này (ngoài phạm vi số điện thoại đã xác thực).",
+          backHref: "#/k7",
+          backLabel: "Về lịch hẹn của tôi",
+        });
+      }
       error = ex.message;
     }
 
@@ -132,10 +146,9 @@ export default {
                       </td>
                     </tr>`).join("")}
                   </tbody>
-                </table>` : `<div class="empty" style="border:0"><b>Chưa có lịch sử buổi khám hoàn tất.</b></div>`}
+                </table>` : emptyState({ icon: "📋", title: "Chưa phát sinh dữ liệu điều trị", text: "Hồ sơ này chưa có buổi khám nào hoàn tất.", ctaLabel: "Đặt lịch khám", ctaHref: "#/k1" })}
             </div>`).join("")
-            : `<div class="empty"><b>Chưa có hồ sơ bệnh nhân nào gắn với số điện thoại này.</b>
-                <div style="margin-top:12px"><a class="btn primary" href="#/k1">Đặt lịch khám ngay</a></div></div>`}
+            : emptyState({ icon: "📋", title: "Chưa phát sinh dữ liệu điều trị", text: "Chưa có hồ sơ bệnh nhân nào gắn với số điện thoại này.", ctaLabel: "Đặt lịch khám ngay", ctaHref: "#/k1" })}
         </section>
       </div>`;
   },

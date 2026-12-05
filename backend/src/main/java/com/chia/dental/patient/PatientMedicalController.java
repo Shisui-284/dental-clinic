@@ -71,5 +71,14 @@ public class PatientMedicalController {
             @AuthenticationPrincipal UserPrincipal customerPrincipal) {
         return ApiResponse.ok(patientService.getCustomerPatientsPortal(customerPrincipal));
     }
+
+    @GetMapping("/customer/patients/{id}")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(summary = "Cổng khách hàng (K8): Xem chi tiết 1 hồ sơ bệnh nhân theo ID (kiểm tra ownership từ JWT — trả 403 ACCESS_DENIED_SCOPE nếu truy cập hồ sơ người khác)")
+    public ApiResponse<CustomerPatientPortalView> getMyPatientById(
+            @PathVariable long id,
+            @AuthenticationPrincipal UserPrincipal customerPrincipal) {
+        return ApiResponse.ok(patientService.getCustomerPatientPortalById(id, customerPrincipal));
+    }
 }
 

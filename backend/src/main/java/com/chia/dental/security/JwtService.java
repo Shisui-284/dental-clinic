@@ -8,8 +8,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
-import java.util.Date;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class JwtService {
@@ -25,14 +24,20 @@ public class JwtService {
     }
 
     public String generateStaffToken(Long staffId, String username, String roleName) {
+        return generateStaffToken(staffId, username, roleName, List.of());
+    }
+
+    public String generateStaffToken(Long staffId, String username, String roleName, List<String> permissions) {
         Date now = new Date();
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put("id", staffId);
+        claims.put("role", roleName);
+        claims.put("type", "STAFF");
+        claims.put("permissions", permissions != null ? permissions : List.of());
+
         return Jwts.builder()
                 .subject(username)
-                .claims(Map.of(
-                        "id", staffId,
-                        "role", roleName,
-                        "type", "STAFF"
-                ))
+                .claims(claims)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(secretKey)
@@ -45,6 +50,7 @@ public class JwtService {
                 .subject(phone)
                 .claims(Map.of(
                         "id", customerId,
+                        "phone", phone,
                         "role", "CUSTOMER",
                         "type", "CUSTOMER"
                 ))
@@ -63,12 +69,23 @@ public class JwtService {
     }
 
     public UserPrincipal toPrincipal(Claims claims) {
+        List<String> perms = new ArrayList<>();
+        Object rawPerms = claims.get("permissions");
+        if (rawPerms instanceof Collection<?> col) {
+            for (Object item : col) {
+                if (item != null && !item.toString().isBlank()) {
+                    perms.add(item.toString());
+                }
+            }
+        }
+        String type = (String) claims.get("type");
         return UserPrincipal.builder()
                 .id(((Number) claims.get("id")).longValue())
                 .username(claims.getSubject())
+                .phone("CUSTOMER".equals(type) ? claims.getSubject() : null)
                 .role((String) claims.get("role"))
-                .type((String) claims.get("type"))
+                .type(type)
+                .permissions(List.copyOf(perms))
                 .build();
     }
 }
-

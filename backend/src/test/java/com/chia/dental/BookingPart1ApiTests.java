@@ -108,7 +108,7 @@ class BookingPart1ApiTests {
 
     @Test
     void testCheckPhone_SuggestsPreviousDoctorAndBlocksBlacklisted() throws Exception {
-        // Khách cũ 0900000001 -> gợi ý bác sĩ cũ + danh sách hồ sơ bệnh nhân
+        // Khách cũ 0900000001 -> gợi ý bác sĩ cũ, KHÔNG lộ danh sách hồ sơ bệnh nhân trước OTP (NFR-01, 9.1)
         mockMvc.perform(post("/api/v1/auth/customer/check-phone")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -117,7 +117,7 @@ class BookingPart1ApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.existingCustomer").value(true))
                 .andExpect(jsonPath("$.data.suggestedDoctorId").isNumber())
-                .andExpect(jsonPath("$.data.patients", hasSize(greaterThanOrEqualTo(2))));
+                .andExpect(jsonPath("$.data.patients", hasSize(0)));
 
         // Khách bị Blacklist 0900000003 -> 403 CUSTOMER_BLACKLISTED
         mockMvc.perform(post("/api/v1/auth/customer/check-phone")

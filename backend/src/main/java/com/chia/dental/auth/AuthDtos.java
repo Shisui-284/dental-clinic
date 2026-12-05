@@ -1,8 +1,10 @@
 package com.chia.dental.auth;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -62,6 +64,7 @@ public class AuthDtos {
         private String phone;
         private String purpose;
         private int expireMinutes;
+        private int resendCooldownSeconds;
         private String prototypeOtp; // Chỉ hiển thị ở môi trường prototype/dev để dễ test
     }
 
@@ -71,6 +74,7 @@ public class AuthDtos {
         private String policyVersion = "v1.0-2026";
         private String channel = "WEB_PORTAL";
         private String consentedBy;
+        private Long forPatientId;
         private String relation = "SELF";
         private Boolean isGuardian = false;
     }
@@ -102,6 +106,47 @@ public class AuthDtos {
     }
 
     @Data
+    public static class UpdateStaffProfileRequest {
+        @NotBlank(message = "Họ tên không được để trống")
+        @Size(min = 2, max = 100, message = "Họ tên phải từ 2 đến 100 ký tự")
+        private String fullName;
+
+        @NotBlank(message = "Email không được để trống")
+        @Email(message = "Email không hợp lệ")
+        @Size(max = 254, message = "Email tối đa 254 ký tự")
+        private String email;
+
+        @NotBlank(message = "Số điện thoại không được để trống")
+        @Pattern(regexp = "^\\+?[0-9]{9,15}$", message = "Số điện thoại không hợp lệ (9-15 chữ số)")
+        private String phone;
+    }
+
+    @Data
+    public static class ChangePasswordRequest {
+        @NotBlank(message = "Mật khẩu hiện tại không được để trống")
+        private String currentPassword;
+
+        @NotBlank(message = "Mật khẩu mới không được để trống")
+        @Size(min = 8, max = 100, message = "Mật khẩu mới phải có tối thiểu 8 ký tự")
+        private String newPassword;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class StaffProfileResponse {
+        private Long staffId;
+        private String username;
+        private String fullName;
+        private String email;
+        private String phone;
+        private String role;
+        private Boolean status;
+        private List<String> permissions;
+    }
+
+    @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
@@ -112,9 +157,11 @@ public class AuthDtos {
         private Long userId;
         private Long customerId;
         private String username;
+        private String email;
         private String phone;
         private String fullName;
         private String role;
+        private List<String> permissions;
         private Boolean isBlacklisted;
     }
 }

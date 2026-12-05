@@ -1,0 +1,39 @@
+# Cấu hình môi trường Production (kích hoạt bằng SPRING_PROFILES_ACTIVE=prod)
+# Toàn bộ khóa bí mật bắt buộc nạp từ biến môi trường (5.3.8 mục 4, 9.1 Bảo mật)
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  security:
+    medical-aes-key: ${MEDICAL_AES_KEY}
+    allowed-origins: ${ALLOWED_ORIGINS}
+    migrate-placeholder-passwords: false
+    otp-rate-limit:
+      enabled: true
+      window-seconds: 60
+      max-requests: 15
+  otp:
+    prototype-expose-code: false
+
+care:
+  zalo:
+    access-token: ${ZALO_ACCESS_TOKEN:}
+    refresh-token: ${ZALO_REFRESH_TOKEN:}
+  sms:
+    api-key: ${SMS_API_KEY:}
+    api-secret: ${SMS_API_SECRET:}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+

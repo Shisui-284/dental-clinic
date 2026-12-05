@@ -58,9 +58,10 @@ export default {
           <div class="sub">Theo dõi đánh giá sau khám, cảnh báo đỏ và xử lý khiếu nại trong hạn 48 giờ làm việc.</div>
         </div>
         <div class="spacer"></div>
-        <button class="btn sm primary" data-new-complaint>+ Ghi nhận khiếu nại</button>
+        ${!manager ? `<button class="btn sm primary" data-new-complaint>+ Ghi nhận khiếu nại</button>` : ""}
       </div>
 
+      ${manager ? `<div class="banner info"><span class="b-ico">🛡️</span><div><b>Chế độ giám sát Quản lý:</b> Bạn có quyền xem toàn bộ phản hồi/khiếu nại và thực hiện <b>Ẩn/Hiện nội dung</b> kèm lý do bắt buộc (không xóa vật lý, ghi Audit Log).</div></div>` : ""}
       ${error ? `<div class="banner danger">${esc(error)}</div>` : ""}
 
       ${dashboard ? `<div class="kpi">
@@ -95,7 +96,8 @@ export default {
   },
   mount(root, ctx) {
     const manager = hasStaffRole("MANAGER");
-    root.querySelector("[data-new-complaint]").onclick = () => openCreateComplaint(ctx);
+    const newBtn = root.querySelector("[data-new-complaint]");
+    if (newBtn) newBtn.onclick = () => openCreateComplaint(ctx);
 
     const tab = ctx.params.get("tab") === "complaints" ? "complaints" : "feedback";
     root.querySelector("[data-filter-alert]")?.addEventListener("change", (e) => {
