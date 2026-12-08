@@ -211,7 +211,7 @@ export default {
         tempFields.classList.add("hidden");
       }
       if (source === "WALK_IN") note.innerHTML = `<div class="banner info" style="margin:0">Khách vãng lai: sau khi tạo, lịch vào thẳng trạng thái <b>Đã đến</b> (hỗ trợ chọn Dịch vụ tạm nếu chưa rõ).</div>`;
-      else if (source === "SOCIAL") note.innerHTML = `<div class="help" style="margin:0">Đặt hộ từ Zalo / Facebook — lịch vào thẳng <b>Đã xác nhận</b> (bỏ qua Blacklist).</div>`;
+      else if (source === "SOCIAL") note.innerHTML = `<div class="help" style="margin:0">Đặt hộ từ Mạng xã hội (Facebook/Fanpage) — lịch vào thẳng <b>Đã xác nhận</b> (bỏ qua Blacklist).</div>`;
       else if (source === "EMERGENCY") note.innerHTML = `<div class="banner danger" style="margin:0"><b>Cấp cứu:</b> tự tìm hoặc chèn vào khung còn trống gần nhất, không tự hủy/dời lịch đã xác nhận của khách khác.</div>`;
       else if (source === "FOLLOW_UP") note.innerHTML = `<div class="banner info" style="margin:0">Tái khám: tạo từ đề xuất của bác sĩ sau buổi khám trước.</div>`;
       else note.innerHTML = `<div class="help" style="margin:0">Lễ tân tạo hộ qua điện thoại — lịch vào thẳng trạng thái <b>Đã xác nhận</b> (bỏ qua Blacklist).</div>`;

@@ -43,7 +43,7 @@ const NOTIF_STATUS = {
   QUEUED: { label: "Chờ gửi", tag: "pending" },
 };
 
-const CHANNEL = { ZALO_ZNS: "Zalo ZNS", SMS: "SMS", ALL: "Tất cả kênh" };
+const CHANNEL = { ZALO_ZNS: "Thông báo hệ thống", SMS: "SMS", ALL: "Tất cả kênh" };
 
 const APPT_COUNT = {
   TOTAL: "Tổng lịch",
@@ -279,7 +279,6 @@ function openOptOut(customerId, optedOut, ctx) {
       ${optedOut ? `<label class="field"><span class="lbl">Kênh áp dụng</span>
         <select data-channel>
           <option value="ALL" selected>Tất cả kênh CSKH</option>
-          <option value="ZALO_ZNS">Chỉ Zalo ZNS</option>
           <option value="SMS">Chỉ SMS</option>
         </select></label>` : ""}
       <label class="field"><span class="lbl">Lý do <span class="req">*</span></span>

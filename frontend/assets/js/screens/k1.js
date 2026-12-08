@@ -85,7 +85,7 @@ export default {
               </div>
               <div class="row small" style="align-items:flex-start">
                 <span style="color:var(--primary);margin-top:2px">${ico("checkCircle", 15)}</span>
-                <span class="muted">Nhận xác nhận lịch và nhắc hẹn tự động qua Zalo/SMS</span>
+                <span class="muted">Nhận xác nhận lịch và nhắc hẹn tự động qua SMS</span>
               </div>
             </div>
           </div>

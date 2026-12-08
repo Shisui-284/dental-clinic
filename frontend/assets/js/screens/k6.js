@@ -79,7 +79,7 @@ export default {
           <div class="card">
             <div class="card-title">Bước tiếp theo</div>
             <ol class="small muted" style="margin:0;padding-left:18px;line-height:1.9">
-              <li>Lễ tân duyệt lịch và gửi xác nhận qua Zalo/SMS.</li>
+              <li>Lễ tân duyệt lịch và gửi xác nhận qua SMS.</li>
               <li>Bạn có thể tự đổi/hủy trước giờ hẹn 4 giờ.</li>
               <li>Đến trước 10 phút, mang giấy tờ tùy thân.</li>
             </ol>

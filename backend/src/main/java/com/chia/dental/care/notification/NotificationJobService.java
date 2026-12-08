@@ -156,8 +156,10 @@ public class NotificationJobService {
         int maxAttempts = config.getInt("notification_max_attempts", 3);
         boolean exhausted = job.attempts() >= maxAttempts;
 
+        NotificationSender zaloSender = senders.get(CareConstants.CH_ZALO);
+        boolean zaloReady = zaloSender != null && (!(zaloSender instanceof ZaloZnsSender z) || z.isConfigured());
         SendResult last = null;
-        if (zaloOk) {
+        if (zaloOk && zaloReady) {
             SendResult r = send(CareConstants.CH_ZALO, job, message);
             if (r.isSuccess()) { finish(jobId, "SENT", null, null); return; }
             if (r.isUnknown() && !exhausted) { retry(job, r.describe()); return; }

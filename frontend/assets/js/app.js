@@ -393,27 +393,33 @@ async function render() {
   }
   document.body.dataset.screen = screenId;
 
+  const renderIntoStage = (html) => {
+    const stage = document.createElement("div");
+    stage.className = "screen-stage";
+    stage.innerHTML = html;
+    app.replaceChildren(stage, apiBadge());
+    return stage;
+  };
+
   // Route Guard RBAC (5.2 §4.3 & §12.1): chưa đăng nhập -> N1; sai quyền -> trang 403 KHÔNG lộ dữ liệu
   if (ROLE_GUARD[screenId]) {
     if (!session.staff) {
       const loginScreen = SCREENS.login;
       const lctx = { params, next: screenId, refresh: render };
-      app.innerHTML = await loginScreen.render(lctx);
-      cleanup = loginScreen.mount?.(app, lctx) || null;
-      app.appendChild(apiBadge());
+      const stage = renderIntoStage(await loginScreen.render(lctx));
+      cleanup = loginScreen.mount?.(stage, lctx) || null;
       return;
     }
     if (!canAccessStaffScreen(screenId)) {
-      app.innerHTML = staffFrame({
+      const stage = renderIntoStage(staffFrame({
         content: renderForbiddenMarkup({
           reason: `Vai trò ${session.staff.role} không có quyền truy cập màn hình ${screenId.toUpperCase()}.`,
           backHref: "#/n2",
           backLabel: "Về dashboard",
         }),
         active: "",
-      });
-      bindStaffShellEvents(app, "403 — Không có quyền truy cập");
-      app.appendChild(apiBadge());
+      }));
+      bindStaffShellEvents(stage, "403 — Không có quyền truy cập");
       return;
     }
   }
@@ -429,23 +435,23 @@ async function render() {
   };
 
   const html = await screen.render(ctx);
+  let stage;
   if (screen.standalone) {
-    app.innerHTML = html;
+    stage = renderIntoStage(html);
   } else if (screen.staff) {
-    app.innerHTML = staffFrame({ content: html, active: screenId });
-    bindStaffShellEvents(app, screen.title || "");
+    stage = renderIntoStage(staffFrame({ content: html, active: screenId }));
+    bindStaffShellEvents(stage, screen.title || "");
   } else {
-    app.innerHTML = customerFrame({
+    stage = renderIntoStage(customerFrame({
       content: html,
       activeStep: screen.step || 0,
       activeId: screenId,
       phone: session.customer?.phone || "",
       hideBottomNav: screenId === "forbidden",
-    });
+    }));
   }
-  app.appendChild(apiBadge());
 
-  if (screen.mount) cleanup = screen.mount(app, ctx) || null;
+  if (screen.mount) cleanup = screen.mount(stage, ctx) || null;
 }
 
 function bindStaffShellEvents(root, title) {

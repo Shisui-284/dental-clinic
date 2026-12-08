@@ -44,6 +44,10 @@ public class ZaloZnsSender implements NotificationSender {
         return CareConstants.CH_ZALO;
     }
 
+    public boolean isConfigured() {
+        return props.isEnabled() && props.getAccessToken() != null && !props.getAccessToken().isBlank();
+    }
+
     @Override
     public SendResult send(OutboundMessage message) {
         if (!props.isEnabled() || props.getAccessToken() == null || props.getAccessToken().isBlank()) {

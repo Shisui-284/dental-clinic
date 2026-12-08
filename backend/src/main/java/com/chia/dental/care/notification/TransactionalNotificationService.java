@@ -215,7 +215,9 @@ public class TransactionalNotificationService {
         boolean zaloAllowed = customerId == null || !optOutPolicy.isBlocked(customerId, type, CareConstants.CH_ZALO);
         boolean smsAllowed = customerId == null || !optOutPolicy.isBlocked(customerId, type, CareConstants.CH_SMS);
 
-        if (zaloAllowed) {
+        NotificationSender zaloSender = senders.get(CareConstants.CH_ZALO);
+        boolean zaloReady = zaloSender != null && (!(zaloSender instanceof ZaloZnsSender z) || z.isConfigured());
+        if (zaloAllowed && zaloReady) {
             SendResult zaloRes = invokeSender(CareConstants.CH_ZALO, message);
             logAttempt(customerId, appointmentId, message, CareConstants.CH_ZALO, zaloRes);
             if (zaloRes.isSuccess()) {

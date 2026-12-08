@@ -408,7 +408,7 @@ export const live = {
       sent: true,
       expiresIn: (Number(r.expireMinutes) || 5) * 60,
       resendAfter: 60,
-      channel: "ZALO_ZNS",
+      channel: "SMS",
       prototypeOtp: r.prototypeOtp || null,
     };
   },

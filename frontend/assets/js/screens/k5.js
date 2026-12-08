@@ -31,7 +31,7 @@ export default {
           <h2>${hasActiveOtpSession ? "Xác nhận đặt lịch & Đồng ý dữ liệu" : "Xác thực số điện thoại"}</h2>
           ${hasActiveOtpSession
             ? `<div class="banner ok"><span class="b-ico">${ico("checkCircle", 17)}</span><div>Phiên OTP cho số <b>${esc(phone)}</b> vẫn còn hiệu lực — bạn không cần nhập lại mã OTP. Vui lòng kiểm tra thông tin và đồng ý xử lý dữ liệu để hoàn tất.</div></div>`
-            : `<p class="muted small">Mã OTP 6 chữ số đã gửi tới <b>${esc(phone)}</b> qua Zalo ZNS/SMS. Mã hết hạn sau 5 phút.</p>`}
+            : `<p class="muted small">Mã OTP 6 chữ số đã gửi tới <b>${esc(phone)}</b> qua SMS. Mã hết hạn sau 5 phút.</p>`}
 
           <form data-form data-skip-otp="${hasActiveOtpSession ? "1" : "0"}" style="max-width:520px">
             ${!hasActiveOtpSession ? `
@@ -186,7 +186,7 @@ export default {
             <p style="margin:0">Phòng khám <b>${esc(config.clinicName)}</b> chỉ thu thập và sử dụng thông tin cá nhân của bạn cho các mục đích sau:</p>
             <ul style="margin:0;padding-left:18px">
               <li>Xác thực đặt lịch hẹn qua OTP và đối chiếu hồ sơ bệnh nhân.</li>
-              <li>Gửi thông báo xác nhận, thay đổi, hủy lịch và nhắc lịch khám qua Zalo ZNS/SMS.</li>
+              <li>Gửi thông báo xác nhận, thay đổi, hủy lịch và nhắc lịch khám qua SMS.</li>
               <li>Chăm sóc sau điều trị, nhắc lịch tái khám định kỳ và tiếp nhận đánh giá chất lượng.</li>
             </ul>
             <p class="muted" style="margin:0">Dữ liệu tiền sử y tế được mã hóa bảo mật (AES-256) và giới hạn quyền truy cập theo vai trò. Bạn có quyền yêu cầu từ chối nhận tin CSKH (opt-out) bất cứ lúc nào qua lễ tân hoặc hotline <b>${esc(config.hotline)}</b>.</p>

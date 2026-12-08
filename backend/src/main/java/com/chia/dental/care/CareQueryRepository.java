@@ -223,6 +223,7 @@ public class CareQueryRepository {
               AND (CAST(:type AS VARCHAR) IS NULL OR l.notif_type = CAST(:type AS VARCHAR))
               AND (CAST(:from AS TIMESTAMPTZ) IS NULL OR l.created_at >= CAST(:from AS TIMESTAMPTZ))
               AND (CAST(:to AS TIMESTAMPTZ) IS NULL OR l.created_at < CAST(:to AS TIMESTAMPTZ))
+              AND (l.error_code IS NULL OR l.error_code <> 'ZALO_NOT_CONFIGURED')
             """;
         MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("customerId", customerId).addValue("status", status).addValue("type", type)
@@ -374,7 +375,7 @@ public class CareQueryRepository {
         long overdueOpen = count("SELECT count(*) FROM care_task t WHERE t.status <> 'CLOSED' AND " + OVERDUE_EXPR
                 + " AND " + range.formatted("t.created_at"), p);
         Map<String, Long> notifs = group("SELECT l.channel || ':' || l.status, count(*) FROM notification_log l WHERE "
-                + range.formatted("l.created_at") + " GROUP BY l.channel, l.status", p);
+                + range.formatted("l.created_at") + " AND (l.error_code IS NULL OR l.error_code <> 'ZALO_NOT_CONFIGURED') GROUP BY l.channel, l.status", p);
         long okCount = notifs.entrySet().stream().filter(e -> e.getKey().endsWith(":SUCCESS")).mapToLong(Map.Entry::getValue).sum();
         long allCount = notifs.values().stream().mapToLong(Long::longValue).sum();
         Double successRate = allCount == 0 ? null : (double) okCount / allCount;

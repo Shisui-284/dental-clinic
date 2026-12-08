@@ -231,7 +231,7 @@ function renderServices(services) {
 
 function renderConfigs(configs) {
   return `
-    <div class="banner info"><span class="b-ico">${ico("info", 17)}</span><div>Khóa bí mật (JWT Secret, AES-256 Key, Zalo/SMS API Key) được nạp từ biến môi trường máy chủ, không lưu hay hiển thị tại đây.</div></div>
+    <div class="banner info"><span class="b-ico">${ico("info", 17)}</span><div>Khóa bí mật (JWT Secret, AES-256 Key, SMS API Key) được nạp từ biến môi trường máy chủ, không lưu hay hiển thị tại đây.</div></div>
     <div class="card">
       <form data-config-form>
         <div class="grid-2">

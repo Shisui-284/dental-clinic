@@ -20,7 +20,7 @@ export default {
         <div class="cust-grid single">
           <section class="card pad-lg" style="max-width:640px;margin:0 auto">
             <h2>Đánh giá buổi khám</h2>
-            <p class="muted small">Nhập mã liên kết đánh giá (one-time token) được gửi qua Zalo ZNS/SMS sau buổi khám của bạn.</p>
+            <p class="muted small">Nhập mã liên kết đánh giá (one-time token) được gửi qua SMS sau buổi khám của bạn.</p>
             <form data-token-form class="row" style="gap:8px;margin-top:12px">
               <input type="text" name="token" placeholder="Dán mã token đánh giá..." value="${isMock() ? "DEMO-TOKEN-K9" : ""}">
               <button class="btn primary" type="submit">Mở biểu mẫu</button>

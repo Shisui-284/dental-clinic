@@ -189,9 +189,9 @@ function seedCare() {
       },
     ],
     logs: [
-      { notifId: "601", customerId: "1", appointmentId: "1001", careTaskId: "801", notifType: "APPOINTMENT_REMINDER", channel: "ZALO_ZNS", recipientPhone: "0900000001", content: "Nhắc lịch hẹn 24h", status: "SUCCESS", errorCode: null, providerMsgId: "ZNS-601", createdAt: isoAt(-2, 15), sentAt: isoAt(-2, 15) },
+      { notifId: "601", customerId: "1", appointmentId: "1001", careTaskId: "801", notifType: "APPOINTMENT_REMINDER", channel: "SMS", recipientPhone: "0900000001", content: "Nhắc lịch hẹn 24h", status: "SUCCESS", errorCode: null, providerMsgId: "SMS-601", createdAt: isoAt(-2, 15), sentAt: isoAt(-2, 15) },
       { notifId: "602", customerId: "1", appointmentId: "1001", careTaskId: "801", notifType: "POST_VISIT_CHECK", channel: "SMS", recipientPhone: "0900000001", content: "Hỏi thăm sau khám", status: "FAILED", errorCode: "SMS_500", providerMsgId: null, createdAt: isoAt(-1, 16), sentAt: null },
-      { notifId: "603", customerId: "2", appointmentId: "1003", careTaskId: "803", notifType: "APPOINTMENT_CONFIRMED", channel: "ZALO_ZNS", recipientPhone: "0900000002", content: "Lịch hẹn đã xác nhận", status: "SUCCESS", errorCode: null, providerMsgId: "ZNS-603", createdAt: isoAt(0, 8), sentAt: isoAt(0, 8) },
+      { notifId: "603", customerId: "2", appointmentId: "1003", careTaskId: "803", notifType: "APPOINTMENT_CONFIRMED", channel: "SMS", recipientPhone: "0900000002", content: "Lịch hẹn đã xác nhận", status: "SUCCESS", errorCode: null, providerMsgId: "SMS-603", createdAt: isoAt(0, 8), sentAt: isoAt(0, 8) },
       { notifId: "604", customerId: "6", appointmentId: null, careTaskId: null, notifType: "RECALL", channel: "SMS", recipientPhone: "0900000006", content: "Mời tái khám", status: "SKIPPED", errorCode: null, providerMsgId: null, createdAt: isoAt(-3, 10), sentAt: null },
     ],
     upcoming: [
@@ -353,7 +353,7 @@ const routes = [
     }
     db.otp[phone] = { code: "123456", sentAt: Date.now(), expiresAt: Date.now() + 5 * 60000, tries: 0 };
     save(db);
-    return { sent: true, expiresIn: 300, resendAfter: 60, channel: "ZALO_ZNS" };
+    return { sent: true, expiresIn: 300, resendAfter: 60, channel: "SMS" };
   }],
 
   ["POST", /^\/api\/v1\/auth\/otp\/verify$/, (m, body) => {
@@ -646,9 +646,9 @@ const routes = [
     const c = ensureCare();
     c.logs.unshift({
       notifId: String(600 + (c.logs.length + 1)), customerId: t.customerId, appointmentId: t.appointmentId,
-      careTaskId: t.taskId, notifType: "RECALL", channel: "ZALO_ZNS", recipientPhone: t.phone,
+      careTaskId: t.taskId, notifType: "RECALL", channel: "SMS", recipientPhone: t.phone,
       content: "Mời khách tái khám", status: "SUCCESS", errorCode: null,
-      providerMsgId: "ZNS-" + Date.now(), createdAt: new Date().toISOString(), sentAt: new Date().toISOString(),
+      providerMsgId: "SMS-" + Date.now(), createdAt: new Date().toISOString(), sentAt: new Date().toISOString(),
     });
     save(db);
     return t;

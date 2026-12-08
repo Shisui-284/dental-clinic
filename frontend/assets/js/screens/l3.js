@@ -10,7 +10,8 @@ export default {
   title: "Điều phối lịch trong ngày",
   staff: true,
   async render(ctx) {
-    const date = ctx.params.get("date") || todayKey();
+    const allDays = ctx.params.get("allDays") === "1";
+    const date = allDays ? "" : (ctx.params.get("date") || todayKey());
     const doctorId = ctx.params.get("doctorId") || "";
     const status = ctx.params.get("status") || "";
     const chairId = ctx.params.get("chairId") || "";
@@ -25,10 +26,10 @@ export default {
     let error = null;
     try {
       const [r, ds, ch, sch] = await Promise.all([
-        api.staffAppointments({ date }),
+        api.staffAppointments(date ? { date } : {}),
         api.doctors(),
         api.staffChairs().catch(() => []),
-        api.schedules(date),
+        api.schedules(date || todayKey()).catch(() => ({ leaves: [] })),
       ]);
       items = r.items || [];
       doctors = ds.filter((d) => d.isActive);
@@ -63,6 +64,7 @@ export default {
           <div class="sub">Cập nhật Đã đến / Không đến, hoàn tác trong cùng ngày, theo dõi lịch bị ảnh hưởng do bác sĩ nghỉ.</div></div>
         <div class="spacer"></div>
         <label class="row small">Ngày <input type="date" value="${esc(date)}" data-date style="width:160px;height:36px"></label>
+        <button type="button" class="btn sm ${allDays ? "primary" : ""}" data-all-days>Tất cả ngày</button>
       </div>
 
       ${readOnly ? `<div class="banner info"><span class="b-ico">${ico("eye", 17)}</span><div><b>Chế độ giám sát (chỉ đọc):</b> Quản lý chỉ theo dõi điều phối trong ngày; thao tác Đã đến / Không đến / Đổi / Hủy thuộc vai trò Lễ tân.</div></div>` : ""}
@@ -80,6 +82,7 @@ export default {
       <div class="card" style="padding:14px 16px;margin-bottom:14px">
         <div class="row" style="flex-wrap:wrap;gap:10px">
           <input type="search" data-q value="${esc(q)}" placeholder="Tìm tên, SĐT, mã lịch..." style="width:210px;height:34px">
+          <button type="button" class="btn sm primary" data-search-btn>Tìm</button>
           <label class="row small">Bác sĩ
             <select data-doctor style="width:170px;height:34px">
               <option value="">Tất cả</option>
@@ -143,24 +146,29 @@ export default {
           </div>
         </div>` : `<div class="empty"><b>Không có lịch hẹn phù hợp bộ lọc.</b>Thử bỏ bộ lọc hoặc chọn ngày khác.</div>`}
 
-      <div class="help" style="margin-top:10px">${fmtDate(date + "T00:00:00")} · ${filtered.length}/${items.length} lịch · Quy tắc: Đã xác nhận → Đã đến; Không đến → hoàn tác trong cùng ngày (bắt buộc lý do).</div>`;
+      <div class="help" style="margin-top:10px">${date ? fmtDate(date + "T00:00:00") : "Tất cả các ngày"} · ${filtered.length}/${items.length} lịch · Quy tắc: Đã xác nhận → Đã đến; Không đến → hoàn tác trong cùng ngày (bắt buộc lý do).</div>`;
   },
   mount(root, ctx) {
-    const getFilters = () => ({
-      date: root.querySelector("[data-date]").value || todayKey(),
-      doctorId: root.querySelector("[data-doctor]").value,
-      chairId: root.querySelector("[data-chair]").value,
-      status: root.querySelector("[data-status]").value,
-      conflict: root.querySelector("[data-conflict]").checked ? "1" : "",
-      q: root.querySelector("[data-q]").value.trim(),
-    });
-    const applyFilters = () => ctx.navigate("l3", getFilters());
+    const getFilters = (override = {}) => {
+      const dateVal = override.allDays === "1" ? "" : (override.date !== undefined ? override.date : root.querySelector("[data-date]").value);
+      return {
+        ...(dateVal ? { date: dateVal } : { allDays: "1" }),
+        doctorId: root.querySelector("[data-doctor]").value,
+        chairId: root.querySelector("[data-chair]").value,
+        status: root.querySelector("[data-status]").value,
+        conflict: root.querySelector("[data-conflict]").checked ? "1" : "",
+        q: root.querySelector("[data-q]").value.trim(),
+      };
+    };
+    const applyFilters = (override) => ctx.navigate("l3", getFilters(override));
 
-    root.querySelector("[data-date]").addEventListener("change", applyFilters);
-    root.querySelector("[data-doctor]").addEventListener("change", applyFilters);
-    root.querySelector("[data-chair]").addEventListener("change", applyFilters);
-    root.querySelector("[data-status]").addEventListener("change", applyFilters);
-    root.querySelector("[data-conflict]").addEventListener("change", applyFilters);
+    root.querySelector("[data-date]").addEventListener("change", (e) => applyFilters({ date: e.target.value, allDays: "" }));
+    root.querySelector("[data-all-days]").addEventListener("click", () => applyFilters({ allDays: "1" }));
+    root.querySelector("[data-search-btn]").addEventListener("click", () => applyFilters());
+    root.querySelector("[data-doctor]").addEventListener("change", () => applyFilters());
+    root.querySelector("[data-chair]").addEventListener("change", () => applyFilters());
+    root.querySelector("[data-status]").addEventListener("change", () => applyFilters());
+    root.querySelector("[data-conflict]").addEventListener("change", () => applyFilters());
     root.querySelector("[data-q]").addEventListener("keydown", (e) => { if (e.key === "Enter") applyFilters(); });
 
     const stop = ticker(() => {

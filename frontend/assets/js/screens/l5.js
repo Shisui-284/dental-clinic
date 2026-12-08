@@ -38,7 +38,7 @@ const NOTIF_STATUS = {
   QUEUED: { label: "Chờ gửi", tag: "pending" },
 };
 
-const CHANNEL = { ZALO_ZNS: "Zalo ZNS", SMS: "SMS" };
+const CHANNEL = { ZALO_ZNS: "Thông báo hệ thống", SMS: "SMS" };
 
 export default {
   id: "l5",

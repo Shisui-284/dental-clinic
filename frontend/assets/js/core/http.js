@@ -113,7 +113,7 @@ export async function request(method, path, opts = {}) {
     res = await fetch(buildUrl(path, query), {
       method,
       headers: {
-        Accept: "application/json",
+        Accept: "application/json, text/calendar, text/csv, text/plain, */*",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },

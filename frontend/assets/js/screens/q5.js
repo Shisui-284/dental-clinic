@@ -41,7 +41,7 @@ const NOTIF_STATUS = {
   QUEUED: "Chờ gửi",
 };
 
-const CHANNEL = { ZALO_ZNS: "Zalo ZNS", SMS: "SMS" };
+const CHANNEL = { ZALO_ZNS: "Thông báo hệ thống", SMS: "SMS" };
 
 const ACTOR_TYPES = { STAFF: "Nhân sự", CUSTOMER: "Khách hàng", SYSTEM: "Hệ thống" };
 
