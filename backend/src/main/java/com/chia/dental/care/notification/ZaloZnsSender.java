@@ -10,22 +10,24 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Kênh ưu tiên: Zalo ZNS (SRS 2.2.5, FR-27).
- * POST {baseUrl}/message/template, header access_token; thành công khi error == 0 và có msg_id.
+ * Kênh ưu tiên: Zalo ZNS (SRS 2.2.5, FR-27). POST {baseUrl}/message/template,
+ * header access_token; thành công khi error == 0 và có msg_id.
  *
- * LƯU Ý TRIỂN KHAI THẬT:
- *  - template_id và tên tham số template phải trùng với template đã đăng ký/duyệt trên Zalo (xem MessageComposer.params).
- *  - Access token Zalo OA có hạn; bản này đọc token tĩnh từ cấu hình, CHƯA tự refresh token.
- *  - Mã lỗi "SĐT không dùng Zalo" cụ thể cần đối chiếu tài liệu Zalo; hiện mọi phản hồi lỗi rõ ràng (error != 0)
- *    đều được coi là REJECTED và chuyển SMS theo SRS ("API trả về lỗi").
+ * LƯU Ý TRIỂN KHAI THẬT: - template_id và tên tham số template phải trùng với
+ * template đã đăng ký/duyệt trên Zalo (xem MessageComposer.params). - Access
+ * token Zalo OA có hạn; bản này đọc token tĩnh từ cấu hình, CHƯA tự refresh
+ * token. - Mã lỗi "SĐT không dùng Zalo" cụ thể cần đối chiếu tài liệu Zalo;
+ * hiện mọi phản hồi lỗi rõ ràng (error != 0) đều được coi là REJECTED và chuyển
+ * SMS theo SRS ("API trả về lỗi").
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(prefix = "app.zalo.mock", name = "enabled", havingValue = "false", matchIfMissing = true)
 public class ZaloZnsSender implements NotificationSender {
 
     private final ZaloProperties props;
@@ -62,8 +64,12 @@ public class ZaloZnsSender implements NotificationSender {
         body.put("phone", toZaloPhone(message.phone()));
         body.put("template_id", templateId);
         body.put("template_data", message.params());
-        if (message.trackingId() != null) body.put("tracking_id", message.trackingId());
-        if (props.getMode() != null && !props.getMode().isBlank()) body.put("mode", props.getMode());
+        if (message.trackingId() != null) {
+            body.put("tracking_id", message.trackingId());
+        }
+        if (props.getMode() != null && !props.getMode().isBlank()) {
+            body.put("mode", props.getMode());
+        }
 
         try {
             JsonNode resp = client.post()
@@ -73,7 +79,9 @@ public class ZaloZnsSender implements NotificationSender {
                     .body(body)
                     .retrieve()
                     .body(JsonNode.class);
-            if (resp == null) return SendResult.unknown("ZALO_EMPTY_RESPONSE", "Phản hồi rỗng");
+            if (resp == null) {
+                return SendResult.unknown("ZALO_EMPTY_RESPONSE", "Phản hồi rỗng");
+            }
             int error = resp.path("error").asInt(-1);
             if (error == 0) {
                 String msgId = resp.path("data").path("msg_id").asText(null);
@@ -97,11 +105,17 @@ public class ZaloZnsSender implements NotificationSender {
         }
     }
 
-    /** 0912345678 / +84912345678 -> 84912345678 (định dạng ZNS yêu cầu). */
+    /**
+     * 0912345678 / +84912345678 -> 84912345678 (định dạng ZNS yêu cầu).
+     */
     static String toZaloPhone(String phone) {
         String p = phone.replaceAll("[^0-9]", "");
-        if (p.startsWith("84")) return p;
-        if (p.startsWith("0")) return "84" + p.substring(1);
+        if (p.startsWith("84")) {
+            return p;
+        }
+        if (p.startsWith("0")) {
+            return "84" + p.substring(1);
+        }
         return p;
     }
 }

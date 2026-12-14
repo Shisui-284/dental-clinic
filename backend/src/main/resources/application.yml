@@ -45,7 +45,11 @@ app:
   scheduling:
     enabled: true
     hold-expiration-ms: 60000 # Quét lịch PENDING quá hạn hold_until mỗi 1 phút (5.3.6)
-
+  zalo:
+    mock:
+      enabled: true
+      reject-suffix: "99"
+      timeout-suffix: "98"
 springdoc:
   api-docs:
     path: /v3/api-docs
