@@ -82,6 +82,24 @@ class BookingPart2And3ApiTests {
                     .build());
         }
     }
+private LocalDate findAvailableDoctorShiftDay(long doctorId, LocalDate startDate) {
+    LocalDate candidate = startDate;
+
+    for (int i = 0; i < 365; i++) {
+        if (doctorScheduleRepository
+                .findByStaffStaffIdAndShiftDateAndStatus(
+                        doctorId, candidate, "ACTIVE")
+                .isEmpty()) {
+            return candidate;
+        }
+
+        candidate = candidate.plusDays(1);
+    }
+
+    throw new IllegalStateException(
+            "Khong tim thay ngay trong trong 365 ngay cho bac si " + doctorId
+    );
+}
 
     @Test
     void testReceptionistCreateCounterBookings_Reschedule_AndCheckIn() throws Exception {
@@ -350,8 +368,10 @@ class BookingPart2And3ApiTests {
         String managerToken = loginStaff("quanly01");     // staff_id = 1
         String receptionistToken = loginStaff("letan01"); // staff_id = 2
 
-        LocalDate targetDay = LocalDate.now(CLINIC_ZONE).plusDays(9);
-
+LocalDate targetDay = findAvailableDoctorShiftDay(
+        4L,
+        LocalDate.now(CLINIC_ZONE).plusDays(9)
+);
         // 1. Quản lý tạo ca làm việc cho bacsi01
         mockMvc.perform(post("/api/v1/staff/schedules")
                         .header("Authorization", "Bearer " + managerToken)

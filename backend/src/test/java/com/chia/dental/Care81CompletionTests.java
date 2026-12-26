@@ -24,7 +24,7 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "app.scheduling.enabled=false")
+@SpringBootTest(properties = {"app.scheduling.enabled=false", "app.zalo.enabled=false", "app.zalo.mock.enabled=false", "app.sms.provider=mock"})
 @AutoConfigureMockMvc
 @Transactional
 class Care81CompletionTests {
@@ -39,6 +39,9 @@ class Care81CompletionTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private com.chia.dental.care.notification.NotificationJobService notificationJobService;
 
     @Autowired
     private AppointmentRepository appointmentRepository;
@@ -432,6 +435,32 @@ class Care81CompletionTests {
                 .andExpect(jsonPath("$.data.status").value("CLOSED"));
 
         // 2. Bật Opt-out cho khách -> bấm gửi lời mời tái khám bị chặn 409 CUSTOMER_OPTED_OUT (FR-29)
+        // Recall dispatch thanh cong qua Mock SMS truoc khi kiem tra opt-out.
+        mockMvc.perform(post("/api/v1/staff/care/tasks/{id}/send-recall", recallTaskId)
+                        .header("Authorization", "Bearer " + receptionistToken))
+                .andExpect(status().isOk());
+
+        // Đưa riêng job Recall của test về trạng thái đến hạn.
+        // PostgreSQL now() cố định theo thời điểm bắt đầu transaction kiểm thử.
+        int madeRecallJobDue = jdbcTemplate.update(
+                "UPDATE notification_job SET next_attempt_at = now() - interval '1 minute' WHERE care_task_id = ? AND notif_type = 'RECALL' AND status = 'PENDING'",
+                recallTaskId);
+        assertThat(madeRecallJobDue).isEqualTo(1);
+
+        int processedRecallJobs = notificationJobService.processDue(1000);
+        assertThat(processedRecallJobs).isGreaterThanOrEqualTo(1);
+
+        String recallJobStatus = jdbcTemplate.queryForObject(
+                "SELECT status FROM notification_job WHERE care_task_id = ? AND notif_type = 'RECALL' ORDER BY job_id DESC LIMIT 1",
+                String.class, recallTaskId);
+        assertThat(recallJobStatus).isEqualTo("SENT");
+
+        var recallLog = jdbcTemplate.queryForMap(
+                "SELECT channel, status, provider_msg_id FROM notification_log WHERE care_task_id = ? AND notif_type = 'RECALL' ORDER BY notif_id DESC LIMIT 1",
+                recallTaskId);
+        assertThat(recallLog.get("channel")).isEqualTo("SMS");
+        assertThat(recallLog.get("status")).isEqualTo("SUCCESS");
+        assertThat(String.valueOf(recallLog.get("provider_msg_id"))).startsWith("MOCK-");
         mockMvc.perform(put("/api/v1/staff/care/customers/{id}/opt-out", customerId)
                         .header("Authorization", "Bearer " + receptionistToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -675,5 +704,83 @@ class Care81CompletionTests {
                 .andExpect(jsonPath("$.data.total", greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.data.items[0].actionType").value("FEEDBACK_HIDE"))
                 .andExpect(jsonPath("$.data.items[0].actorStaffName").isNotEmpty());
+    }
+
+    @Test
+    void testConfirmCallEndpoint_RecordsManualClosedTask() throws Exception {
+        String receptionistToken = loginStaff("letan01");
+
+        // Tao benh nhan rieng trong transaction kiem thu.
+        MvcResult patientRes = mockMvc.perform(post("/api/v1/staff/patients")
+                        .header("Authorization", "Bearer " + receptionistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "phone": "0966554435",
+                                  "fullName": "Nguyen Thi Confirm Call Test",
+                                  "birthYear": 1995,
+                                  "gender": "FEMALE",
+                                  "consentAccepted": true
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode patientData = objectMapper
+                .readTree(patientRes.getResponse().getContentAsString())
+                .path("data");
+
+        long patientId = patientData.path("patientId").asLong();
+        assertThat(patientId).isPositive();
+
+        // Tao lich hen da xac nhan trong tuong lai.
+        LocalDate appointmentDate = LocalDate.now(CLINIC_ZONE).plusDays(1);
+        OffsetDateTime appointmentTime = OffsetDateTime.of(
+                appointmentDate, LocalTime.of(11, 0), ZoneOffset.ofHours(7));
+
+        Appointment appointment = createSavedAppointment(
+                patientId, 4L, "0966554435",
+                appointmentTime, "CONFIRMED", "PHONE");
+
+        String resultNote = "Da goi xac nhan lich hen, khach dong y tham du.";
+
+        // Le tan ghi nhan ket qua cuoc goi.
+        mockMvc.perform(post(
+                        "/api/v1/staff/care/upcoming-appointments/{appointmentId}/confirm-call",
+                        appointment.getAppointmentId())
+                        .header("Authorization", "Bearer " + receptionistToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"resultNote": "Da goi xac nhan lich hen, khach dong y tham du."}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.appointmentId")
+                        .value(appointment.getAppointmentId().intValue()))
+                .andExpect(jsonPath("$.data.taskType").value("CONFIRM_CALL"))
+                .andExpect(jsonPath("$.data.source").value("MANUAL"))
+                .andExpect(jsonPath("$.data.status").value("CLOSED"))
+                .andExpect(jsonPath("$.data.resultNote").value(resultNote));
+
+        // Doi chieu du lieu da luu trong database test.
+        Long confirmTaskId = jdbcTemplate.queryForObject("""
+                SELECT task_id
+                  FROM care_task
+                 WHERE appointment_id = ?
+                   AND task_type = 'CONFIRM_CALL'
+                   AND source = 'MANUAL'
+                """, Long.class, appointment.getAppointmentId());
+
+        assertThat(confirmTaskId).isNotNull();
+
+        String persistedStatus = jdbcTemplate.queryForObject(
+                "SELECT status FROM care_task WHERE task_id = ?",
+                String.class, confirmTaskId);
+
+        String persistedNote = jdbcTemplate.queryForObject(
+                "SELECT result_note FROM care_task WHERE task_id = ?",
+                String.class, confirmTaskId);
+
+        assertThat(persistedStatus).isEqualTo("CLOSED");
+        assertThat(persistedNote).isEqualTo(resultNote);
     }
 }
