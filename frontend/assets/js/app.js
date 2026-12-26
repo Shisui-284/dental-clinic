@@ -503,3 +503,8 @@ function bindStaffShellEvents(root, title) {
 
 onChange(render);
 render();
+
+// Đánh thức nhẹ Backend trên Render Free ngay khi người dùng mở trang (giảm chờ cold start)
+if (!isMock() && config.apiBase) {
+  fetch(`${String(config.apiBase).replace(/\/+$/, "")}/api/v1/public/health`, { method: "GET" }).catch(() => {});
+}

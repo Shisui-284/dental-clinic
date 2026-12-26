@@ -1,39 +1,48 @@
-# Cấu hình môi trường Production (kích hoạt bằng SPRING_PROFILES_ACTIVE=prod)
+# Cấu hình môi trường Production / Cloud Deploy (kích hoạt bằng SPRING_PROFILES_ACTIVE=prod)
 # Toàn bộ khóa bí mật bắt buộc nạp từ biến môi trường (5.3.8 mục 4, 9.1 Bảo mật)
 spring:
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      # Tối ưu cho Neon Serverless PostgreSQL + Render Free (512 MB RAM)
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}
+      idle-timeout: 60000
+      max-lifetime: 300000
+      connection-timeout: 30000
   jpa:
     show-sql: false
 
 app:
   jwt:
     secret: ${JWT_SECRET}
-    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   security:
     medical-aes-key: ${MEDICAL_AES_KEY}
     allowed-origins: ${ALLOWED_ORIGINS}
-    migrate-placeholder-passwords: false
+    # Mặc định false ở production; đặt MIGRATE_PLACEHOLDER_PASSWORDS=true cho môi trường Demo/Đồ án
+    migrate-placeholder-passwords: ${MIGRATE_PLACEHOLDER_PASSWORDS:false}
     otp-rate-limit:
-      enabled: true
+      enabled: ${OTP_RATE_LIMIT_ENABLED:true}
       window-seconds: 60
-      max-requests: 15
+      max-requests: ${OTP_RATE_LIMIT_MAX_REQUESTS:30}
   otp:
-    prototype-expose-code: false
-
-care:
+    # Mặc định false ở production; đặt OTP_PROTOTYPE_EXPOSE=true khi chưa kết nối SMS/Zalo ZNS thật
+    prototype-expose-code: ${OTP_PROTOTYPE_EXPOSE:false}
+  care:
+    feedback-base-url: ${CARE_FEEDBACK_BASE_URL:http://localhost:5173/feedback}
   zalo:
+    enabled: ${ZALO_ENABLED:false}
     access-token: ${ZALO_ACCESS_TOKEN:}
-    refresh-token: ${ZALO_REFRESH_TOKEN:}
+    mode: ${ZALO_MODE:}
   sms:
-    api-key: ${SMS_API_KEY:}
-    api-secret: ${SMS_API_SECRET:}
+    provider: ${SMS_PROVIDER:mock}
+    brandname: ${SMS_BRANDNAME:CHIA}
 
 springdoc:
   api-docs:
-    enabled: false
+    enabled: ${SWAGGER_ENABLED:false}
   swagger-ui:
-    enabled: false
-
+    enabled: ${SWAGGER_ENABLED:false}

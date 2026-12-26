@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -45,6 +45,8 @@ app:
   scheduling:
     enabled: true
     hold-expiration-ms: 60000 # Quét lịch PENDING quá hạn hold_until mỗi 1 phút (5.3.6)
+  care:
+    feedback-base-url: ${CARE_FEEDBACK_BASE_URL:http://localhost:5173/feedback}
 
 springdoc:
   api-docs:

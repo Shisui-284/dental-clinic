@@ -1,0 +1,16 @@
+# Environment & secrets (KHÔNG bao giờ commit lên Git)
+.env
+.env.*
+!.env.example
+application-local.yml
+
+# Platform / build caches
+.vercel/
+node_modules/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+

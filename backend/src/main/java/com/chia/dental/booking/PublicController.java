@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/public")
@@ -20,6 +21,12 @@ import java.util.List;
 public class PublicController {
 
     private final PublicCatalogService publicCatalogService;
+
+    @GetMapping("/health")
+    @Operation(summary = "Kiểm tra trạng thái hoạt động của Backend (Health Check)")
+    public ApiResponse<Map<String, String>> health() {
+        return ApiResponse.ok(Map.of("status", "UP", "service", "dental-backend"));
+    }
 
     @GetMapping("/services")
     @Operation(summary = "Lấy danh sách dịch vụ nha khoa đang hoạt động")

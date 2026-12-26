@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Phòng khám nha khoa CHIA — Đặt lịch &amp; Chăm sóc khách hàng</title>
+<script>
+  // Chuyển hướng link đánh giá công khai /feedback/<token> sang hash route #/k9?token=<token>
+  (function () {
+    var m = location.pathname.match(/^\/feedback\/([^/]+)\/?$/);
+    if (m) {
+      location.replace("/#/k9?token=" + encodeURIComponent(decodeURIComponent(m[1])));
+    }
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,6 +22,7 @@
 <div id="app" aria-live="polite"></div>
 <div id="toast-root" aria-live="polite"></div>
 <div id="modal-root"></div>
+<script src="env.js"></script>
 <script type="module" src="assets/js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+{
+  "buildCommand": "node scripts/build-env.mjs",
+  "outputDirectory": ".",
+  "rewrites": [
+    {
+      "source": "/feedback/:token",
+      "destination": "/index.html"
+    }
+  ]
+}
+

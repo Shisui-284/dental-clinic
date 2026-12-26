@@ -16,7 +16,8 @@ export class ApiError extends Error {
   }
 }
 
-const TIMEOUT_MS = 20000;
+// 65 giây để chịu được thời gian đánh thức (cold start ~30-50s) của Render Free tier
+const TIMEOUT_MS = 65000;
 
 /** Hook cho app.js đăng ký modal đăng nhập lại khi gặp 401 & banner mất mạng. */
 let onUnauthorizedHandler = null;

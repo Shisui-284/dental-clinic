@@ -1,0 +1,36 @@
+# Render Blueprint cho CHIA Dental Clinic Backend (Free Tier - Docker + Singapore)
+# Dùng bằng cách: Render Dashboard -> New + -> Blueprint -> chọn repo Shisui-284/dental-clinic
+services:
+  - type: web
+    name: chia-dental-backend
+    runtime: docker
+    region: singapore
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/public/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Dán trực tiếp Connection String của Neon (postgresql://...) vào đây
+      - key: DATABASE_URL
+        sync: false
+      # Tự sinh khóa bí mật ngẫu nhiên >= 256-bit cho JWT và AES-256
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MEDICAL_AES_KEY
+        generateValue: true
+      # Cho phép domain Vercel gọi API (sau khi deploy Vercel xong có thể siết lại đúng 1 domain cụ thể)
+      - key: ALLOWED_ORIGINS
+        value: https://*.vercel.app,http://localhost:5173
+      # URL gốc tạo link đánh giá K9 (cập nhật đúng domain *.vercel.app sau khi deploy Frontend)
+      - key: CARE_FEEDBACK_BASE_URL
+        value: https://chia-dental.vercel.app/feedback
+      # Cấu hình dành cho Demo / Bảo vệ đồ án (tự hash mật khẩu 123456 cho tài khoản mẫu & hiển thị mã OTP mẫu)
+      - key: MIGRATE_PLACEHOLDER_PASSWORDS
+        value: "true"
+      - key: OTP_PROTOTYPE_EXPOSE
+        value: "true"
+      - key: SWAGGER_ENABLED
+        value: "true"
+

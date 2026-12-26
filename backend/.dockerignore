@@ -1,0 +1,7 @@
+target/
+*.log
+*.bat
+.mvn/
+mvnw.cmd
+.DS_Store
+
