@@ -13,16 +13,16 @@ FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
 RUN apk add --no-cache tzdata \
- && addgroup -S appgroup \
- && adduser -S appuser -G appgroup
+    && addgroup -S appgroup \
+    && adduser -S appuser -G appgroup
 
 ENV TZ=Asia/Ho_Chi_Minh
 
 COPY --from=build /build/target/dental-backend-*.jar /app/app.jar
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
- && chmod +x /app/docker-entrypoint.sh \
- && chown -R appuser:appgroup /app
+    && chmod +x /app/docker-entrypoint.sh \
+    && chown -R appuser:appgroup /app
 
 USER appuser
 EXPOSE 8080

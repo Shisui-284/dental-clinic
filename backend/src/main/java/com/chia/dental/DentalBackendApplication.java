@@ -10,3 +10,4 @@ public class DentalBackendApplication {
         SpringApplication.run(DentalBackendApplication.class, args);
     }
 }
+
